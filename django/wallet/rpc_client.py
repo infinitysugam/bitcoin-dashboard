@@ -27,7 +27,20 @@ class BitcoinRPC:
         return self.client.getblockhash(height)
 
     def get_network_info(self):
+        """Get detailed network information"""
         return self.client.getnetworkinfo()
+        
+    def get_blockchain_info(self):
+        """Get detailed blockchain information"""
+        return self.client.getblockchaininfo()
+        
+    def get_mempool_info(self):
+        """Get information about the memory pool"""
+        return self.client.getmempoolinfo()
+        
+    def get_node_uptime(self):
+        """Get node uptime in seconds"""
+        return self.client.uptime()
 
     # Wallet listing and creation methods
     def list_wallets(self):

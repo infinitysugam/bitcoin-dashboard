@@ -4,31 +4,10 @@
 
 {% block content %}
 <div class="health-container">
-    <h1 class="page-title">Node Health</h1>
+    <h1 class="page-title">Node Health Monitor</h1>
     
     <div class="card status-card" id="healthCard">
         <div class="loading" id="loading"></div>
-        <div id="content" style="display: none;">
-            <div class="status-row">
-                <h3>Block Height</h3>
-                <div class="block-height" id="blockHeight">--</div>
-            </div>
-            
-            <div class="status-row">
-                <h3>Status</h3>
-                <div class="status-badge" id="status">--</div>
-            </div>
-            <div class="status-row">
-                <h3>Connections</h3>
-                <div class="connections" id="connections">--</div>
-            </div>
-            <div class="status-footer">
-                <p class="last-updated" id="lastUpdated">Last updated: Never</p>
-                <button onclick="fetchHealth()" class="btn btn-primary">
-                    Refresh
-                </button>
-            </div>
-        </div>
         <div id="error" class="error-message" style="display: none;">
             <h3>Connection Error</h3>
             <p>Unable to connect to Bitcoin node. Please check if the node is running.</p>
@@ -36,43 +15,175 @@
                 Try Again
             </button>
         </div>
+        
+        <div id="content" style="display: none;">
+            <div class="health-grid">
+                <!-- Node Status Section -->
+                <div class="health-section">
+                    <h3>Node Status</h3>
+                    <div class="status-row">
+                        <span class="status-label">Status</span>
+                        <span class="status-value" id="nodeStatus"><span class="status-indicator"></span> <span id="nodeStatusText">Unknown</span></span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Uptime</span>
+                        <span class="status-value" id="nodeUptime">Unknown</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Version</span>
+                        <span class="status-value" id="nodeVersion">Unknown</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Connections</span>
+                        <span class="status-value"><span id="nodeConnections">0</span> (<span id="inConnections">0</span> in, <span id="outConnections">0</span> out)</span>
+                    </div>
+                </div>
+
+                <!-- Blockchain Status Section -->
+                <div class="health-section">
+                    <h3>Blockchain Status</h3>
+                    <div class="status-row">
+                        <span class="status-label">Network</span>
+                        <span class="status-value" id="nodeNetwork">Unknown</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Blocks</span>
+                        <span class="status-value" id="nodeBlocks">0</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Headers</span>
+                        <span class="status-value" id="nodeHeaders">0</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Sync Progress</span>
+                        <span class="status-value" id="nodeSyncProgress">0%</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Blockchain Size</span>
+                        <span class="status-value" id="nodeBlockchainSize">0 GB</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Pruned</span>
+                        <span class="status-value" id="nodePruned">No</span>
+                    </div>
+                </div>
+
+                <!-- Mempool Status Section -->
+                <div class="health-section">
+                    <h3>Mempool Status</h3>
+                    <div class="status-row">
+                        <span class="status-label">Pending Transactions</span>
+                        <span class="status-value" id="mempoolTxCount">0</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Mempool Size</span>
+                        <span class="status-value" id="mempoolSize">0 MB</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Memory Usage</span>
+                        <span class="status-value" id="mempoolUsage">0 MB</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Max Size</span>
+                        <span class="status-value" id="mempoolMaxSize">0 MB</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts Section -->
+            <div class="health-section alerts-section" id="alertsSection" style="display: none;">
+                <h3>Network Alerts</h3>
+                <div class="alert alert-warning" id="nodeAlerts"></div>
+            </div>
+            
+            <div class="status-footer">
+                <p class="last-updated" id="lastUpdated">Last updated: Never</p>
+                <button onclick="fetchHealth()" class="btn btn-primary">
+                    Refresh
+                </button>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block additional_styles %}
 .health-container {
-    max-width: 800px;
+    max-width: 1200px;
     margin: 0 auto;
+    padding: 0 20px;
 }
 
 .status-card {
     margin-top: 2rem;
+    padding: 25px;
 }
 
+/* Health grid layout */
+.health-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.health-section {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.health-section h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 1.2rem;
+    color: #333;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 10px;
+}
+
+/* Status rows */
 .status-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    padding: 10px 0;
     border-bottom: 1px solid #eee;
-    padding: 1rem 0;
 }
 
 .status-row:last-child {
     border-bottom: none;
 }
 
-.status-row h3 {
-    margin: 0;
+.status-label {
     color: #555;
+    font-weight: 500;
 }
 
-.block-height {
-    font-size: 1.5rem;
+.status-value {
     font-weight: bold;
     color: #333;
 }
 
+/* Status indicator */
+.status-indicator {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.status-online {
+    background-color: #28a745;
+}
+
+.status-offline {
+    background-color: #dc3545;
+}
+
+/* Badges */
 .status-badge {
     padding: 0.5rem 1rem;
     border-radius: 20px;
@@ -89,11 +200,28 @@
     color: #721c24;
 }
 
+/* Alerts section */
+.alerts-section {
+    grid-column: 1 / -1; /* Span all columns */
+    margin-top: 10px;
+}
+
+.alert-warning {
+    background-color: #fff3cd;
+    color: #856404;
+    padding: 12px 15px;
+    border-radius: 4px;
+    border-left: 4px solid #ffc107;
+}
+
+/* Footer */
 .status-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-top: 2rem;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
 }
 
 .last-updated {
@@ -107,10 +235,36 @@
     color: #721c24;
     padding: 2rem;
 }
+
+/* Responsive styles */
+@media (max-width: 768px) {
+    .health-grid {
+        grid-template-columns: 1fr;
+    }
+}
 {% endblock %}
 
 {% block extra_javascript %}
-document.addEventListener('DOMContentLoaded', fetchHealth);
+document.addEventListener('DOMContentLoaded', function() {
+    // Initial data fetch
+    fetchHealth();
+    
+    // Set up auto-refresh every 30 seconds
+    setInterval(fetchHealth, 30000);
+});
+
+// Format file sizes
+function formatBytes(bytes, decimals = 2) {
+    if (bytes === 0) return '0 Bytes';
+    
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+    
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+}
 
 function fetchHealth() {
     const loadingEl = document.getElementById('loading');
@@ -129,12 +283,13 @@ function fetchHealth() {
             return response.json();
         })
         .then(data => {
-            document.getElementById('blockHeight').textContent = data.block_height;
-            document.getElementById('status').textContent = data.online ? 'Online' : 'Offline';
-            document.getElementById('status').className = 'status-badge ' + (data.online ? 'online' : 'offline');
-            document.getElementById('connections').textContent = data.connections;
+            // Update node status
+            updateNodeStatus(data);
+            
+            // Update timestamp
             document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
             
+            // Show content
             loadingEl.style.display = 'none';
             contentEl.style.display = 'block';
         })
@@ -143,5 +298,81 @@ function fetchHealth() {
             loadingEl.style.display = 'none';
             errorEl.style.display = 'block';
         });
+}
+
+// Update node status display
+function updateNodeStatus(data) {
+    // Node Status
+    const statusIndicator = document.querySelector('.status-indicator');
+    const statusText = document.getElementById('nodeStatusText');
+    
+    if (data.status && data.status.online) {
+        statusIndicator.classList.add('status-online');
+        statusIndicator.classList.remove('status-offline');
+        statusText.textContent = 'Online';
+    } else {
+        statusIndicator.classList.add('status-offline');
+        statusIndicator.classList.remove('status-online');
+        statusText.textContent = 'Offline';
+    }
+    
+    // Update uptime
+    document.getElementById('nodeUptime').textContent = 
+        data.status?.uptime?.formatted || 'Unknown';
+    
+    // Update version
+    document.getElementById('nodeVersion').textContent = 
+        data.status?.version ? `${data.status.version} (${data.status.subversion})` : 'Unknown';
+    
+    // Update connections
+    document.getElementById('nodeConnections').textContent = 
+        data.status?.connections || 0;
+    document.getElementById('inConnections').textContent = 
+        data.status?.inbound_connections || 0;
+    document.getElementById('outConnections').textContent = 
+        data.status?.outbound_connections || 0;
+    
+    // Blockchain Status
+    document.getElementById('nodeNetwork').textContent = 
+        data.blockchain?.chain ? data.blockchain.chain.charAt(0).toUpperCase() + data.blockchain.chain.slice(1) : 'Unknown';
+    document.getElementById('nodeBlocks').textContent = 
+        data.blockchain?.blocks || 0;
+    document.getElementById('nodeHeaders').textContent = 
+        data.blockchain?.headers || 0;
+    
+    // Sync progress
+    const syncProgress = data.blockchain?.verification_progress || 0;
+    document.getElementById('nodeSyncProgress').textContent = 
+        (syncProgress * 100).toFixed(2) + '%';
+    
+    // Blockchain size
+    const blockchainSize = data.blockchain?.size_on_disk || 0;
+    document.getElementById('nodeBlockchainSize').textContent = 
+        formatBytes(blockchainSize);
+    
+    // Pruned status
+    document.getElementById('nodePruned').textContent = 
+        data.blockchain?.pruned ? 'Yes' : 'No';
+    
+    // Mempool Status
+    document.getElementById('mempoolTxCount').textContent = 
+        data.mempool?.tx_count || 0;
+    document.getElementById('mempoolSize').textContent = 
+        formatBytes(data.mempool?.bytes || 0);
+    document.getElementById('mempoolUsage').textContent = 
+        formatBytes(data.mempool?.usage || 0);
+    document.getElementById('mempoolMaxSize').textContent = 
+        formatBytes(data.mempool?.max_mempool || 0);
+    
+    // Network Alerts
+    const alertsSection = document.getElementById('alertsSection');
+    const nodeAlerts = document.getElementById('nodeAlerts');
+    
+    if (data.network_alerts && data.network_alerts.trim() !== '') {
+        nodeAlerts.textContent = data.network_alerts;
+        alertsSection.style.display = 'block';
+    } else {
+        alertsSection.style.display = 'none';
+    }
 }
 {% endblock %}

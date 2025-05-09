@@ -7,13 +7,64 @@ from .rpc_client import bitcoin_rpc
 @api_view(['GET'])
 def health(request):
     """
-    Returns basic health info (current block height).
+    Returns comprehensive Bitcoin node health information.
     """
     try:
+        # Get data from multiple RPC endpoints
         height = bitcoin_rpc.get_block_count()
         network_info = bitcoin_rpc.get_network_info()
-        return Response({'block_height': height, 'online': network_info.get('networkactive', False),
-            'connections': network_info.get('connections', 0)})
+        blockchain_info = bitcoin_rpc.get_blockchain_info()
+        mempool_info = bitcoin_rpc.get_mempool_info()
+        uptime_seconds = bitcoin_rpc.get_node_uptime()
+        
+        # Format uptime in a more readable way
+        uptime_days = uptime_seconds // 86400  # seconds in a day
+        uptime_hours = (uptime_seconds % 86400) // 3600
+        uptime_minutes = (uptime_seconds % 3600) // 60
+        
+        # Build a comprehensive response
+        return Response({
+            # Basic info for backwards compatibility
+            'block_height': height,
+            'online': network_info.get('networkactive', False),
+            'connections': network_info.get('connections', 0),
+            
+            # Node status
+            'status': {
+                'online': network_info.get('networkactive', False),
+                'uptime': {
+                    'seconds': uptime_seconds,
+                    'formatted': f"{uptime_days}d {uptime_hours}h {uptime_minutes}m",
+                },
+                'connections': network_info.get('connections', 0),
+                'inbound_connections': network_info.get('connections_in', 0),
+                'outbound_connections': network_info.get('connections_out', 0),
+                'version': network_info.get('version', ''),
+                'subversion': network_info.get('subversion', ''),
+            },
+            
+            # Blockchain status
+            'blockchain': {
+                'chain': blockchain_info.get('chain', 'unknown'),  # mainnet, testnet, regtest
+                'blocks': height,
+                'headers': blockchain_info.get('headers', 0),
+                'difficulty': blockchain_info.get('difficulty', 0),
+                'verification_progress': blockchain_info.get('verificationprogress', 0),
+                'size_on_disk': blockchain_info.get('size_on_disk', 0),
+                'pruned': blockchain_info.get('pruned', False),
+            },
+            
+            # Mempool stats
+            'mempool': {
+                'tx_count': mempool_info.get('size', 0),
+                'bytes': mempool_info.get('bytes', 0),
+                'usage': mempool_info.get('usage', 0),
+                'max_mempool': mempool_info.get('maxmempool', 0),
+            },
+            
+            # Network rules
+            'network_alerts': blockchain_info.get('warnings', ''),
+        })
     except Exception as e:
         print("RPC error in health():", e)
         return Response(
@@ -183,20 +234,7 @@ def mempool_info(request):
             status=status.HTTP_502_BAD_GATEWAY
         )
 
-@api_view(['GET'])
-def mempool_fees(request):
-    """
-    Returns fee estimates for different confirmation targets.
-    """
-    try:
-        fees = bitcoin_rpc.get_mempool_fees()
-        return Response(fees)
-    except Exception as e:
-        print("RPC error in mempool_fees():", e)
-        return Response(
-            {'error': 'Fee estimation failed', 'details': str(e)},
-            status=status.HTTP_502_BAD_GATEWAY
-        )
+# Fee estimate functionality has been removed
 
 # Wallet management views
 

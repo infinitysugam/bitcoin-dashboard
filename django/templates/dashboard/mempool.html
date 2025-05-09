@@ -34,41 +34,9 @@
                 <p>Unable to fetch mempool data. Please check if the node is running.</p>
             </div>
         </div>
-        
-        <div class="card fee-estimates">
-            <h2>Fee Estimates</h2>
-            <div class="loading" id="feesLoading"></div>
-            <div id="feesContent" style="display: none;">
-                <div class="fee-table-container">
-                    <table class="fee-table">
-                        <thead>
-                            <tr>
-                                <th>Target Confirmation</th>
-                                <th>Fee Rate (sat/vB)</th>
-                                <th>Estimate</th>
-                            </tr>
-                        </thead>
-                        <tbody id="feeTableBody">
-                            <!-- Fee rows will be inserted here by JavaScript -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div id="feesError" class="error-message" style="display: none;">
-                <p>Unable to fetch fee estimates. Please check if the node is running.</p>
-            </div>
-        </div>
+
     </div>
     
-    <div class="card fee-chart-card">
-        <h2>Fee Estimates Over Time</h2>
-        <div id="feeChartContainer" class="chart-container">
-            <canvas id="feeChart"></canvas>
-        </div>
-        <div class="chart-footer">
-            <p class="chart-note">Data points represent fee estimates for different confirmation targets over time.</p>
-        </div>
-    </div>
 </div>
 {% endblock %}
 

@@ -3,7 +3,7 @@ from django.urls import path
 from .views import (
     health, balance, utxos,
     block_info, transaction_info, list_blocks,
-    mempool_info, mempool_fees,
+    mempool_info,
     # Transaction-related views
     generate_address, list_addresses, transactions, transaction_details, send,
     # Wallet management
@@ -37,5 +37,4 @@ urlpatterns = [
     
     # Mempool endpoints
     path('mempool/info/', mempool_info, name='mempool-info'),
-    path('mempool/fees/', mempool_fees, name='mempool-fees'),
 ]
