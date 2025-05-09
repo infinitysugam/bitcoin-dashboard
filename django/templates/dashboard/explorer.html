@@ -1,0 +1,507 @@
+{% extends 'base.html' %}
+
+{% block title %}Explorer - Bitcoin Dashboard{% endblock %}
+
+{% block content %}
+<div class="explorer-container">
+    <h1 class="page-title">Block Explorer</h1>
+    
+    <div class="card search-card">
+        <h2>Search</h2>
+        <p>Enter a block hash, block height, or transaction ID</p>
+        
+        <div class="search-form">
+            <input type="text" id="searchInput" class="search-input" placeholder="Block hash, height, or transaction ID">
+            <button onclick="search()" class="btn btn-primary">Search</button>
+        </div>
+    </div>
+    
+    <div id="resultContainer" style="display: none;">
+        <!-- Block result -->
+        <div id="blockResult" class="card result-card" style="display: none;">
+            <h2>Block Information</h2>
+            <div class="loading" id="blockLoading"></div>
+            <div id="blockContent" style="display: none;">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Hash</span>
+                        <span class="info-value monospace" id="blockHash"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Height</span>
+                        <span class="info-value" id="blockHeight"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Time</span>
+                        <span class="info-value" id="blockTime"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Transactions</span>
+                        <span class="info-value" id="blockTxCount"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Size</span>
+                        <span class="info-value" id="blockSize"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Weight</span>
+                        <span class="info-value" id="blockWeight"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Version</span>
+                        <span class="info-value" id="blockVersion"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Merkle Root</span>
+                        <span class="info-value monospace" id="blockMerkleRoot"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Difficulty</span>
+                        <span class="info-value" id="blockDifficulty"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Nonce</span>
+                        <span class="info-value" id="blockNonce"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Bits</span>
+                        <span class="info-value monospace" id="blockBits"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Previous Block</span>
+                        <span class="info-value" id="blockPrevious"></span>
+                    </div>
+                </div>
+                
+                <h3>Transactions</h3>
+                <div class="transaction-list" id="transactionList">
+                    <!-- Transaction list will be inserted here by JavaScript -->
+                </div>
+            </div>
+            <div id="blockError" class="error-message" style="display: none;">
+                <p>Block not found or error fetching block data.</p>
+            </div>
+        </div>
+        
+        <!-- Transaction result -->
+        <div id="txResult" class="card result-card" style="display: none;">
+            <h2>Transaction Information</h2>
+            <div class="loading" id="txLoading"></div>
+            <div id="txContent" style="display: none;">
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">TXID</span>
+                        <span class="info-value monospace" id="txId"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Block</span>
+                        <span class="info-value" id="txBlock"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Time</span>
+                        <span class="info-value" id="txTime"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Size</span>
+                        <span class="info-value" id="txSize"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Weight</span>
+                        <span class="info-value" id="txWeight"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Version</span>
+                        <span class="info-value" id="txVersion"></span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Confirmations</span>
+                        <span class="info-value" id="txConfirmations"></span>
+                    </div>
+                </div>
+                
+                <div class="tx-io-container">
+                    <div class="tx-inputs">
+                        <h3>Inputs</h3>
+                        <div id="txInputs">
+                            <!-- Inputs will be inserted here by JavaScript -->
+                        </div>
+                    </div>
+                    <div class="tx-arrow">→</div>
+                    <div class="tx-outputs">
+                        <h3>Outputs</h3>
+                        <div id="txOutputs">
+                            <!-- Outputs will be inserted here by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="txError" class="error-message" style="display: none;">
+                <p>Transaction not found or error fetching transaction data.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block additional_styles %}
+.explorer-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.search-card {
+    margin-bottom: 2rem;
+}
+
+.search-form {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.search-input {
+    flex: 1;
+    padding: 0.75rem;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 1rem;
+}
+
+.result-card {
+    margin-bottom: 2rem;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+    background-color: #f9f9f9;
+    padding: 1rem;
+    border-radius: 4px;
+}
+
+.info-label {
+    font-weight: bold;
+    color: #555;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.info-value {
+    font-size: 1rem;
+    word-break: break-all;
+}
+
+.monospace {
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+.transaction-list {
+    margin-top: 1rem;
+}
+
+.transaction-item {
+    padding: 0.75rem;
+    border-bottom: 1px solid #eee;
+}
+
+.transaction-item:last-child {
+    border-bottom: none;
+}
+
+.tx-link {
+    color: #f7931a;
+    text-decoration: none;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+.tx-link:hover {
+    text-decoration: underline;
+}
+
+.tx-io-container {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.tx-inputs, .tx-outputs {
+    flex: 1;
+}
+
+.tx-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: #f7931a;
+}
+
+.io-item {
+    background-color: #f9f9f9;
+    padding: 1rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+}
+
+.io-address {
+    font-family: monospace;
+    font-size: 0.9rem;
+    word-break: break-all;
+    margin-bottom: 0.5rem;
+}
+
+.io-amount {
+    font-weight: bold;
+    color: #f7931a;
+}
+
+@media (max-width: 768px) {
+    .search-form {
+        flex-direction: column;
+    }
+    
+    .tx-io-container {
+        flex-direction: column;
+    }
+    
+    .tx-arrow {
+        transform: rotate(90deg);
+        margin: 1rem 0;
+    }
+}
+{% endblock %}
+
+{% block extra_javascript %}
+document.addEventListener('DOMContentLoaded', () => {
+    // Check if URL contains search parameter
+    const urlParams = new URLSearchParams(window.location.search);
+    const query = urlParams.get('q');
+    
+    if (query) {
+        document.getElementById('searchInput').value = query;
+        search();
+    }
+});
+
+function search() {
+    const query = document.getElementById('searchInput').value.trim();
+    
+    if (!query) {
+        return;
+    }
+    
+    // Update URL for shareable links
+    const newUrl = window.location.pathname + '?q=' + encodeURIComponent(query);
+    history.pushState({}, '', newUrl);
+    
+    // First try as block
+    fetchBlock(query);
+}
+
+function fetchBlock(blockIdOrHash) {
+    // Hide any previous results and show loading
+    document.getElementById('resultContainer').style.display = 'block';
+    document.getElementById('txResult').style.display = 'none';
+    document.getElementById('blockResult').style.display = 'block';
+    document.getElementById('blockLoading').style.display = 'flex';
+    document.getElementById('blockContent').style.display = 'none';
+    document.getElementById('blockError').style.display = 'none';
+    
+    fetch(`/api/explorer/block/${blockIdOrHash}/`)
+        .then(response => {
+            if (!response.ok) {
+                if (response.status === 404) {
+                    // Not found as block, try as transaction
+                    fetchTransaction(blockIdOrHash);
+                    return null;
+                }
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!data) return; // Skip if we're checking transaction instead
+            
+            // Block found, display it
+            displayBlock(data);
+        })
+        .catch(error => {
+            console.error('Error fetching block data:', error);
+            document.getElementById('blockLoading').style.display = 'none';
+            document.getElementById('blockError').style.display = 'block';
+        });
+}
+
+function fetchTransaction(txid) {
+    // Hide block result, show transaction loading
+    document.getElementById('blockResult').style.display = 'none';
+    document.getElementById('txResult').style.display = 'block';
+    document.getElementById('txLoading').style.display = 'flex';
+    document.getElementById('txContent').style.display = 'none';
+    document.getElementById('txError').style.display = 'none';
+    
+    fetch(`/api/explorer/tx/${txid}/`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            displayTransaction(data);
+        })
+        .catch(error => {
+            console.error('Error fetching transaction data:', error);
+            document.getElementById('txLoading').style.display = 'none';
+            document.getElementById('txError').style.display = 'block';
+        });
+}
+
+function displayBlock(block) {
+    // Set block details
+    document.getElementById('blockHash').textContent = block.hash;
+    document.getElementById('blockHeight').textContent = block.height;
+    document.getElementById('blockTime').textContent = formatDate(block.time);
+    document.getElementById('blockTxCount').textContent = block.tx ? block.tx.length : 0;
+    document.getElementById('blockSize').textContent = formatSize(block.size);
+    document.getElementById('blockWeight').textContent = formatSize(block.weight);
+    document.getElementById('blockVersion').textContent = block.version;
+    document.getElementById('blockMerkleRoot').textContent = block.merkleroot;
+    document.getElementById('blockDifficulty').textContent = block.difficulty;
+    document.getElementById('blockNonce').textContent = block.nonce;
+    document.getElementById('blockBits').textContent = block.bits;
+    
+    // Add link to previous block
+    const prevBlockEl = document.getElementById('blockPrevious');
+    if (block.previousblockhash) {
+        prevBlockEl.innerHTML = `<a href="?q=${block.previousblockhash}" class="tx-link">${block.previousblockhash.substring(0, 10)}...</a>`;
+    } else {
+        prevBlockEl.textContent = 'None (Genesis Block)';
+    }
+    
+    // Display transactions
+    const txListEl = document.getElementById('transactionList');
+    txListEl.innerHTML = '';
+    
+    if (block.tx && block.tx.length > 0) {
+        block.tx.forEach(tx => {
+            const txEl = document.createElement('div');
+            txEl.className = 'transaction-item';
+            
+            // If it's a full tx object or just a string txid
+            const txid = typeof tx === 'object' ? tx.txid : tx;
+            
+            txEl.innerHTML = `
+                <a href="?q=${txid}" class="tx-link">${txid}</a>
+            `;
+            
+            txListEl.appendChild(txEl);
+        });
+    } else {
+        txListEl.innerHTML = '<p>No transactions in this block.</p>';
+    }
+    
+    // Show content
+    document.getElementById('blockLoading').style.display = 'none';
+    document.getElementById('blockContent').style.display = 'block';
+}
+
+function displayTransaction(tx) {
+    // Set transaction details
+    document.getElementById('txId').textContent = tx.txid;
+    
+    const txBlockEl = document.getElementById('txBlock');
+    if (tx.blockhash) {
+        txBlockEl.innerHTML = `<a href="?q=${tx.blockhash}" class="tx-link">${tx.blockhash.substring(0, 10)}...</a>`;
+    } else {
+        txBlockEl.textContent = 'Pending (Mempool)';
+    }
+    
+    document.getElementById('txTime').textContent = tx.time ? formatDate(tx.time) : 'Pending';
+    document.getElementById('txSize').textContent = formatSize(tx.size);
+    document.getElementById('txWeight').textContent = formatSize(tx.weight || tx.size);
+    document.getElementById('txVersion').textContent = tx.version;
+    document.getElementById('txConfirmations').textContent = tx.confirmations || 0;
+    
+    // Display inputs
+    const inputsEl = document.getElementById('txInputs');
+    inputsEl.innerHTML = '';
+    
+    if (tx.vin && tx.vin.length > 0) {
+        tx.vin.forEach(input => {
+            const inputEl = document.createElement('div');
+            inputEl.className = 'io-item';
+            
+            if (input.coinbase) {
+                // Coinbase transaction (block reward)
+                inputEl.innerHTML = `
+                    <div class="io-address">Coinbase (New Coins)</div>
+                    <div class="io-amount">Block Reward</div>
+                `;
+            } else {
+                // Regular transaction input
+                inputEl.innerHTML = `
+                    <div class="io-address">
+                        <a href="?q=${input.txid}" class="tx-link">${input.txid.substring(0, 10)}...</a>:${input.vout}
+                    </div>
+                `;
+            }
+            
+            inputsEl.appendChild(inputEl);
+        });
+    } else {
+        inputsEl.innerHTML = '<p>No inputs available.</p>';
+    }
+    
+    // Display outputs
+    const outputsEl = document.getElementById('txOutputs');
+    outputsEl.innerHTML = '';
+    
+    if (tx.vout && tx.vout.length > 0) {
+        tx.vout.forEach(output => {
+            const outputEl = document.createElement('div');
+            outputEl.className = 'io-item';
+            
+            // Get address if available
+            let address = 'Unknown';
+            if (output.scriptPubKey && output.scriptPubKey.addresses && output.scriptPubKey.addresses.length > 0) {
+                address = output.scriptPubKey.addresses[0];
+            } else if (output.scriptPubKey && output.scriptPubKey.address) {
+                address = output.scriptPubKey.address;
+            }
+            
+            outputEl.innerHTML = `
+                <div class="io-address">${address}</div>
+                <div class="io-amount">${output.value} BTC</div>
+            `;
+            
+            outputsEl.appendChild(outputEl);
+        });
+    } else {
+        outputsEl.innerHTML = '<p>No outputs available.</p>';
+    }
+    
+    // Show content
+    document.getElementById('txLoading').style.display = 'none';
+    document.getElementById('txContent').style.display = 'block';
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) {
+        return bytes + ' bytes';
+    } else if (bytes < 1024 * 1024) {
+        return (bytes / 1024).toFixed(2) + ' KB';
+    } else {
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+}
+{% endblock %}

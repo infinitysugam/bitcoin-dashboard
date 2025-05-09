@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Bitcoin Dashboard{% endblock %}
+
+{% block content %}
+<div class="home-container">
+    <header class="home-header">
+        <h1 class="page-title">Bitcoin Node Dashboard</h1>
+        <p>A comprehensive dashboard for managing and exploring your Bitcoin Core node</p>
+    </header>
+    
+    <div class="features-grid">
+        <div class="feature-card">
+            <h2>📊 Node Health</h2>
+            <p>Monitor your node's current block height and connection status</p>
+            <a href="{% url 'health' %}" class="btn btn-primary">Check Node Health</a>
+        </div>
+        
+        <div class="feature-card">
+            <h2>💰 Wallet</h2>
+            <p>View your wallet balance and unspent transaction outputs (UTXOs)</p>
+            <a href="{% url 'wallet' %}" class="btn btn-primary">Manage Wallet</a>
+        </div>
+        
+        <div class="feature-card">
+            <h2>🔍 Block Explorer</h2>
+            <p>Explore blocks and transactions on the blockchain</p>
+            <a href="{% url 'explorer' %}" class="btn btn-primary">Explore Blockchain</a>
+        </div>
+        
+        <div class="feature-card">
+            <h2>⏱️ Mempool</h2>
+            <p>View pending transactions and current fee estimates</p>
+            <a href="{% url 'mempool' %}" class="btn btn-primary">Check Mempool</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block additional_styles %}
+.home-header {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+
+.home-header p {
+    font-size: 1.2rem;
+    color: #555;
+}
+
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+}
+
+.feature-card {
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 2rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+
+.feature-card h2 {
+    color: #333;
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+}
+
+.feature-card p {
+    color: #555;
+    margin-bottom: 1.5rem;
+    line-height: 1.5;
+}
+{% endblock %}

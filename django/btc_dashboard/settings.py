@@ -39,13 +39,11 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     'rest_framework',
-    'channels',           # if you plan to use WebSockets
-    # 'django_celery_beat', # optional, if you want beat schedules via Django admin
+    'channels',           # for WebSockets support
 
     # Your apps
     'wallet',
-
-
+    'dashboard',
 ]
 
 MIDDLEWARE = [
@@ -63,7 +61,7 @@ ROOT_URLCONF = 'btc_dashboard.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -92,8 +90,31 @@ DATABASES = {
     }
 }
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
-CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_BROKER_URL = 'redis://redis:6379/0'  # Use service name in docker-compose
+CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+
+# Celery Beat settings
+CELERY_BEAT_SCHEDULE = {
+    'update-mempool-info': {
+        'task': 'wallet.tasks.update_mempool_info',
+        'schedule': 60.0,  # Every minute
+    },
+    'update-fee-estimates': {
+        'task': 'wallet.tasks.update_fee_estimates',
+        'schedule': 300.0,  # Every 5 minutes
+    },
+}
+
+# Cache settings
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': 'redis://redis:6379/1',
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        }
+    }
+}
 
 
 ASGI_APPLICATION = 'btc_dashboard.asgi.application'
@@ -148,6 +169,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

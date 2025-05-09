@@ -1,0 +1,759 @@
+{% extends 'base.html' %}
+
+{% block title %}Transactions - Bitcoin Dashboard{% endblock %}
+
+{% block content %}
+<div class="transactions-container">
+    <h1 class="page-title">Bitcoin Transactions</h1>
+    
+    <div class="card actions-card">
+        <div class="actions-header">
+            <h2>Transaction Actions</h2>
+        </div>
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="openSendModal()">Send Bitcoin</button>
+            <button class="btn btn-secondary" onclick="generateNewAddress()">Generate New Address</button>
+        </div>
+    </div>
+    
+    <!-- Transactions Tab Content -->
+    <div class="card">
+        <h2>Transaction History</h2>
+        <div class="loading" id="transactionsLoading"></div>
+        <div id="transactionsTableContainer" style="display: none;">
+            <table class="data-table transactions-table">
+                <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Amount</th>
+                        <th>Type</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="transactionsTableBody">
+                    <!-- Transaction rows will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+            <div class="pagination-controls">
+                <button id="prevTransactionsBtn" class="btn btn-sm" disabled>Previous</button>
+                <span id="transactionsPagination">1-10 of ?</span>
+                <button id="nextTransactionsBtn" class="btn btn-sm">Next</button>
+            </div>
+        </div>
+        <div id="transactionsError" class="error-message" style="display: none;">
+            <p>Unable to fetch transaction data. Please check if the node is running.</p>
+        </div>
+        <div id="noTransactions" style="display: none;">
+            <p>No transactions found.</p>
+        </div>
+    </div>
+    
+    <!-- Addresses Tab Content -->
+    <div class="card">
+        <h2>Bitcoin Addresses</h2>
+        <div class="loading" id="addressesLoading"></div>
+        <div id="addressesTableContainer" style="display: none;">
+            <table class="data-table addresses-table">
+                <thead>
+                    <tr>
+                        <th>Address</th>
+                        <th>Label</th>
+                        <th>Balance</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="addressesTableBody">
+                    <!-- Address rows will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        <div id="addressesError" class="error-message" style="display: none;">
+            <p>Unable to fetch address data. Please check if the node is running.</p>
+        </div>
+        <div id="noAddresses" style="display: none;">
+            <p>No addresses found. Generate a new address to get started.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Send Bitcoin Modal -->
+<div id="sendModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeSendModal()">&times;</span>
+        <h2>Send Bitcoin</h2>
+        <form id="sendForm">
+            <div class="form-group">
+                <label for="sendAddress">Recipient Address</label>
+                <input type="text" class="form-control" id="sendAddress" required placeholder="Bitcoin address">
+            </div>
+            <div class="form-group">
+                <label for="sendAmount">Amount (BTC)</label>
+                <input type="number" class="form-control" id="sendAmount" required step="0.00000001" min="0.00000001" placeholder="0.00000000">
+            </div>
+            <div class="form-group">
+                <label for="sendComment">Comment (optional)</label>
+                <input type="text" class="form-control" id="sendComment" placeholder="Payment description">
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="subtractFee" class="form-check-input">
+                <label for="subtractFee">Subtract Fee from Amount</label>
+                <small class="form-text text-muted">If checked, the fee will be deducted from the sent amount</small>
+            </div>
+            <div id="sendError" class="alert alert-error" style="display: none;"></div>
+            <div id="sendSuccess" class="alert alert-success" style="display: none;"></div>
+            <div id="sendLoading" class="loading centered" style="display: none;"></div>
+            <button type="submit" class="btn btn-primary">Send Transaction</button>
+        </form>
+    </div>
+</div>
+
+<!-- Generate New Address Modal -->
+<div id="addressModal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeAddressModal()">&times;</span>
+        <h2>Generate New Address</h2>
+        
+        <form id="addressForm">
+            <div class="form-group">
+                <label for="addressLabel">Label (optional)</label>
+                <input type="text" class="form-control" id="addressLabel" placeholder="e.g., Donation">
+            </div>
+            <div class="form-group">
+                <label for="addressType">Address Type</label>
+                <select class="form-control" id="addressType">
+                    <option value="bech32">Bech32 (Native SegWit)</option>
+                    <option value="p2sh-segwit">P2SH-SegWit</option>
+                    <option value="legacy">Legacy</option>
+                </select>
+            </div>
+            <div id="addressError" class="alert alert-error" style="display: none;"></div>
+            <div id="addressLoading" class="loading centered" style="display: none;"></div>
+            <button type="button" class="btn btn-primary" onclick="createNewAddress()">Generate Address</button>
+        </form>
+        
+        <div id="newAddressResult" style="display: none;">
+            <div class="success-message" id="addressSuccess">
+                <p>New address generated successfully!</p>
+            </div>
+            <div class="qr-container">
+                <div id="qrCodeContainer"></div>
+            </div>
+            <div class="address-display">
+                <p><strong>Address:</strong> <span id="newAddressDisplay"></span></p>
+                <button class="btn btn-sm" onclick="copyAddress()">Copy Address</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block additional_styles %}
+<style>
+    .transactions-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    
+    .card {
+        margin-bottom: 2rem;
+        background: var(--card-bg);
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .actions-card {
+        background: var(--card-bg);
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 2rem;
+    }
+    
+    .actions-header {
+        margin-bottom: 15px;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 15px;
+    }
+    
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    
+    .data-table th, .data-table td {
+        padding: 10px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-color);
+    }
+    
+    .data-table th {
+        background-color: var(--header-bg);
+        color: var(--header-color);
+        font-weight: bold;
+    }
+    
+    .transactions-table .amount-positive {
+        color: green;
+    }
+    
+    .transactions-table .amount-negative {
+        color: red;
+    }
+    
+    .pagination-controls {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 15px;
+        gap: 10px;
+    }
+    
+    .loading {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100px;
+    }
+    
+    .loading:after {
+        content: "";
+        width: 40px;
+        height: 40px;
+        border: 6px solid #f3f3f3;
+        border-top: 6px solid var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    
+    .error-message {
+        color: var(--color-error);
+        text-align: center;
+        padding: 20px;
+    }
+    
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0, 0, 0, 0.4);
+    }
+    
+    .modal-content {
+        background-color: var(--card-bg);
+        margin: 10% auto;
+        padding: 20px;
+        border-radius: 8px;
+        max-width: 500px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+    
+    .close, .close-modal {
+        color: var(--text-color);
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    
+    .form-group {
+        margin-bottom: 15px;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 5px;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        background: var(--input-bg);
+        color: var(--text-color);
+    }
+    
+    .checkbox-group {
+        display: flex;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    
+    .checkbox-group input[type="checkbox"] {
+        margin-right: 10px;
+    }
+    
+    .text-muted {
+        color: var(--text-secondary);
+        font-size: 0.85em;
+        margin-top: 5px;
+    }
+    
+    .alert {
+        padding: 10px;
+        border-radius: 4px;
+        margin-bottom: 15px;
+    }
+    
+    .alert-error {
+        background-color: rgba(255, 0, 0, 0.1);
+        color: var(--color-error);
+        border: 1px solid var(--color-error);
+    }
+    
+    .alert-success {
+        background-color: rgba(0, 128, 0, 0.1);
+        color: green;
+        border: 1px solid green;
+    }
+    
+    .qr-container {
+        display: flex;
+        justify-content: center;
+        margin: 20px 0;
+    }
+    
+    .address-display {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .centered {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    .btn {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    
+    .btn-primary {
+        background-color: var(--primary-color);
+        color: white;
+    }
+    
+    .btn-secondary {
+        background-color: var(--secondary-color);
+        color: white;
+    }
+    
+    .btn-sm {
+        padding: 4px 8px;
+        font-size: 0.85em;
+    }
+    
+    .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        fetchTransactions();
+        fetchAddresses();
+    });
+    
+    // Page Navigation
+    let currentTransactionPage = 0;
+    const transactionsPerPage = 10;
+    
+    // Format numbers with commas
+    function formatNumber(number) {
+        return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+    
+    // Format BTC amount
+    function formatBTC(amount) {
+        return amount.toFixed(8) + ' BTC';
+    }
+    
+    // Format timestamp
+    function formatTimestamp(timestamp) {
+        return new Date(timestamp * 1000).toLocaleString();
+    }
+    
+    // Fetch transaction history
+    function fetchTransactions(count = 10, skip = 0) {
+        const loadingEl = document.getElementById('transactionsLoading');
+        const tableContainerEl = document.getElementById('transactionsTableContainer');
+        const errorEl = document.getElementById('transactionsError');
+        const noTransactionsEl = document.getElementById('noTransactions');
+        
+        loadingEl.style.display = 'flex';
+        tableContainerEl.style.display = 'none';
+        errorEl.style.display = 'none';
+        noTransactionsEl.style.display = 'none';
+        
+        fetch(`/api/wallet/transactions/?count=${count}&skip=${skip}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const tableBody = document.getElementById('transactionsTableBody');
+                tableBody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    noTransactionsEl.style.display = 'block';
+                    loadingEl.style.display = 'none';
+                    return;
+                }
+                
+                data.forEach(tx => {
+                    const row = document.createElement('tr');
+                    
+                    // Format amount with color based on positive/negative
+                    const amountClass = tx.amount >= 0 ? 'amount-positive' : 'amount-negative';
+                    const amountPrefix = tx.amount >= 0 ? '+' : '';
+                    
+                    // Create transaction link
+                    const txIdShort = tx.txid.substring(0, 10) + '...';
+                    const txLink = `<a href="/explorer/transaction/${tx.txid}" class="tx-link">${txIdShort}</a>`;
+                    
+                    row.innerHTML = `
+                        <td>${txLink}</td>
+                        <td class="${amountClass}">${amountPrefix}${formatBTC(tx.amount)}</td>
+                        <td>${tx.category}</td>
+                        <td>${formatTimestamp(tx.time)}</td>
+                        <td>${tx.confirmations > 0 ? tx.confirmations + ' confirmations' : 'unconfirmed'}</td>
+                    `;
+                    
+                    tableBody.appendChild(row);
+                });
+                
+                // Update pagination
+                document.getElementById('transactionsPagination').textContent = 
+                    `${skip + 1}-${skip + data.length} of ${Math.max(data.length + skip, data.length)}+`;
+                
+                document.getElementById('prevTransactionsBtn').disabled = (skip === 0);
+                document.getElementById('nextTransactionsBtn').disabled = (data.length < count);
+                
+                loadingEl.style.display = 'none';
+                tableContainerEl.style.display = 'block';
+            })
+            .catch(error => {
+                console.error('Error fetching transactions:', error);
+                loadingEl.style.display = 'none';
+                errorEl.style.display = 'block';
+            });
+    }
+    
+    // Pagination handlers
+    document.getElementById('prevTransactionsBtn').addEventListener('click', function() {
+        if (currentTransactionPage > 0) {
+            currentTransactionPage--;
+            fetchTransactions(transactionsPerPage, currentTransactionPage * transactionsPerPage);
+        }
+    });
+    
+    document.getElementById('nextTransactionsBtn').addEventListener('click', function() {
+        currentTransactionPage++;
+        fetchTransactions(transactionsPerPage, currentTransactionPage * transactionsPerPage);
+    });
+    
+    // Fetch wallet addresses
+    function fetchAddresses() {
+        const loadingEl = document.getElementById('addressesLoading');
+        const tableContainerEl = document.getElementById('addressesTableContainer');
+        const errorEl = document.getElementById('addressesError');
+        const noAddressesEl = document.getElementById('noAddresses');
+        
+        loadingEl.style.display = 'flex';
+        tableContainerEl.style.display = 'none';
+        errorEl.style.display = 'none';
+        noAddressesEl.style.display = 'none';
+        
+        fetch('/api/wallet/addresses/')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const tableBody = document.getElementById('addressesTableBody');
+                tableBody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    noAddressesEl.style.display = 'block';
+                    loadingEl.style.display = 'none';
+                    return;
+                }
+                
+                data.forEach(addr => {
+                    const row = document.createElement('tr');
+                    
+                    // Create action button for sending to this address
+                    const sendBtn = `<button class="btn btn-sm btn-primary" onclick="prepareAddressForSend('${addr.address}')">Send To</button>`;
+                    
+                    row.innerHTML = `
+                        <td title="${addr.address}">${addr.address.substring(0, 15)}...</td>
+                        <td>${addr.label || '<no label>'}</td>
+                        <td>${addr.balance ? formatBTC(addr.balance) : '0.00000000 BTC'}</td>
+                        <td>${sendBtn}</td>
+                    `;
+                    
+                    tableBody.appendChild(row);
+                });
+                
+                loadingEl.style.display = 'none';
+                tableContainerEl.style.display = 'block';
+            })
+            .catch(error => {
+                console.error('Error fetching addresses:', error);
+                loadingEl.style.display = 'none';
+                errorEl.style.display = 'block';
+            });
+    }
+    
+    // Send Bitcoin modal functions
+    function openSendModal() {
+        document.getElementById('sendModal').style.display = 'block';
+        document.getElementById('sendForm').reset();
+        document.getElementById('sendError').style.display = 'none';
+        document.getElementById('sendSuccess').style.display = 'none';
+        document.getElementById('sendLoading').style.display = 'none';
+    }
+    
+    function closeSendModal() {
+        document.getElementById('sendModal').style.display = 'none';
+    }
+    
+    // Send Bitcoin transaction
+    document.getElementById('sendForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        sendTransaction();
+    });
+    
+    function sendTransaction() {
+        const addressEl = document.getElementById('sendAddress');
+        const amountEl = document.getElementById('sendAmount');
+        const commentEl = document.getElementById('sendComment');
+        const subtractFeeEl = document.getElementById('subtractFee');
+        
+        const formEl = document.getElementById('sendForm');
+        const loadingEl = document.getElementById('sendLoading');
+        const errorEl = document.getElementById('sendError');
+        const successEl = document.getElementById('sendSuccess');
+        
+        // Validate form
+        if (!addressEl.value) {
+            errorEl.textContent = 'Please enter a Bitcoin address';
+            errorEl.style.display = 'block';
+            return;
+        }
+        
+        if (!amountEl.value || amountEl.value <= 0) {
+            errorEl.textContent = 'Please enter a valid amount';
+            errorEl.style.display = 'block';
+            return;
+        }
+        
+        // Prepare data for API call
+        const data = {
+            address: addressEl.value,
+            amount: parseFloat(amountEl.value),
+            comment: commentEl.value,
+            subtract_fee: subtractFeeEl.checked
+        };
+        
+        // Show loading, hide form and messages
+        formEl.style.display = 'none';
+        loadingEl.style.display = 'flex';
+        errorEl.style.display = 'none';
+        successEl.style.display = 'none';
+        
+        // Send request to API
+        fetch('/api/wallet/send/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(errData => {
+                    throw new Error(errData.error || errData.details || 'Failed to send transaction');
+                });
+            }
+            return response.json();
+        })
+        .then(result => {
+            // Show success message with transaction ID
+            successEl.innerHTML = `
+                <p>Transaction sent successfully!</p>
+                <p>Transaction ID: <a href="/explorer/transaction/${result.txid}" target="_blank">${result.txid}</a></p>
+            `;
+            successEl.style.display = 'block';
+            loadingEl.style.display = 'none';
+            
+            // Reset form after 5 seconds
+            setTimeout(() => {
+                formEl.reset();
+                formEl.style.display = 'block';
+                successEl.style.display = 'none';
+                closeSendModal();
+                
+                // Refresh transactions tab
+                fetchTransactions(transactionsPerPage, currentTransactionPage * transactionsPerPage);
+            }, 5000);
+        })
+        .catch(error => {
+            // Show error message
+            errorEl.textContent = error.message || 'Failed to send transaction';
+            errorEl.style.display = 'block';
+            formEl.style.display = 'block';
+            loadingEl.style.display = 'none';
+            console.error('Error sending transaction:', error);
+        });
+    }
+    
+    // Prepare address for sending
+    function prepareAddressForSend(address) {
+        openSendModal();
+        document.getElementById('sendAddress').value = address;
+        document.getElementById('sendAmount').focus();
+    }
+    
+    // New address modal functions
+    function generateNewAddress() {
+        document.getElementById('addressModal').style.display = 'block';
+        document.getElementById('addressForm').style.display = 'block';
+        document.getElementById('newAddressResult').style.display = 'none';
+        document.getElementById('addressLoading').style.display = 'none';
+        document.getElementById('addressError').style.display = 'none';
+        document.getElementById('addressSuccess').style.display = 'none';
+        
+        // Reset form fields
+        document.getElementById('addressLabel').value = '';
+        document.getElementById('addressType').value = 'bech32';
+    }
+    
+    function closeAddressModal() {
+        document.getElementById('addressModal').style.display = 'none';
+    }
+    
+    function createNewAddress() {
+        const labelEl = document.getElementById('addressLabel');
+        const typeEl = document.getElementById('addressType');
+        
+        const formEl = document.getElementById('addressForm');
+        const resultEl = document.getElementById('newAddressResult');
+        const loadingEl = document.getElementById('addressLoading');
+        const errorEl = document.getElementById('addressError');
+        
+        // Prepare data for API call
+        const data = {
+            label: labelEl.value,
+            address_type: typeEl.value
+        };
+        
+        // Show loading, hide form and messages
+        formEl.style.display = 'none';
+        resultEl.style.display = 'none';
+        loadingEl.style.display = 'flex';
+        errorEl.style.display = 'none';
+        
+        // Send request to API
+        fetch('/api/wallet/addresses/new/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(errData => {
+                    throw new Error(errData.error || errData.details || 'Failed to generate address');
+                });
+            }
+            return response.json();
+        })
+        .then(result => {
+            // Display the new address
+            document.getElementById('newAddressDisplay').textContent = result.address;
+            
+            // Generate QR code for the address
+            const qrCodeContainer = document.getElementById('qrCodeContainer');
+            qrCodeContainer.innerHTML = '';
+            new QRCode(qrCodeContainer, {
+                text: result.address,
+                width: 128,
+                height: 128
+            });
+            
+            // Show the result
+            resultEl.style.display = 'block';
+            loadingEl.style.display = 'none';
+            
+            // Refresh addresses
+            setTimeout(() => fetchAddresses(), 1000);
+        })
+        .catch(error => {
+            // Show error message
+            errorEl.textContent = error.message || 'Failed to generate address';
+            errorEl.style.display = 'block';
+            formEl.style.display = 'block';
+            loadingEl.style.display = 'none';
+            console.error('Error generating address:', error);
+        });
+    }
+    
+    function copyAddress() {
+        const address = document.getElementById('newAddressDisplay').textContent;
+        navigator.clipboard.writeText(address)
+            .then(() => {
+                alert('Address copied to clipboard!');
+            })
+            .catch(err => {
+                console.error('Could not copy text: ', err);
+            });
+    }
+    
+    // Utility function to get CSRF token for POST requests
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+{% endblock %}

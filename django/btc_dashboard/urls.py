@@ -20,6 +20,6 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('wallet.urls')),  # <-- add this line
-
+    path('api/', include('wallet.urls')),  # API endpoints
+    path('', include('dashboard.urls')),   # UI/Dashboard routes
 ]

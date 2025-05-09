@@ -2,7 +2,11 @@ Django>=4.2
 djangorestframework
 celery
 redis
-channels          # if you plan to use WebSockets
+django-redis
+channels          # for WebSockets support
+#channels-redis    # for Redis channel layer
+#channel_redis     # for Redis backends
 python-bitcoinrpc
 psycopg2-binary
 gunicorn
+celery[redis]

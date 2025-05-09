@@ -1,0 +1,1307 @@
+{% extends 'base.html' %}
+
+{% block title %}Wallet - Bitcoin Dashboard{% endblock %}
+
+{% block content %}
+<div class="wallet-container">
+    <h1 class="page-title">Bitcoin Wallet</h1>
+    <div class="card balance-card">
+        <div class="balance-header">
+            <h2>Wallets</h2>
+            <button class="btn btn-primary" onclick="openCreateWalletModal()">Create New Wallet</button>
+        </div>
+        <div class="loading" id="balanceLoading"></div>
+        
+        <!-- No wallet state -->
+        <div id="noWalletContent" style="display: none;" class="no-wallet-message">
+            <p>No wallet is currently loaded.</p>
+            <p>Please create a new wallet to get started.</p>
+        </div>
+
+
+        <!-- Wallet balance content -->
+        <div id="balanceContent" style="display: none;">
+            <div class="total-balance">
+                <h3>Total Balance</h3>
+                <div class="balance-amount" id="totalBalanceAmount">--</div>
+            </div>
+            <!-- Individual wallets will be displayed here -->
+            <div id="individualWallets" style="display: none;">
+                <h3>Individual Wallets</h3>
+                <div class="wallet-list" id="walletListContainer">
+                    <!-- Wallet items will be inserted here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Wallet Info Section is already above -->
+        
+        </div>
+        
+
+        
+        <div id="balanceError" class="error-message" style="display: none;">
+            <p>Unable to fetch wallet balance. Please check if the node is running.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Create Wallet Modal -->
+<div id="createWalletModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeCreateWalletModal()">&times;</span>
+        <h2>Create New Wallet</h2>
+        <form id="createWalletForm">
+            <div class="form-group">
+                <label for="walletName">Wallet Name</label>
+                <input type="text" class="form-control" id="walletName" required placeholder="wallet_name">
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="disablePrivateKeys" class="form-check-input">
+                <label for="disablePrivateKeys">Disable Private Keys</label>
+                <small class="form-text text-muted">For watch-only wallets (can't sign transactions)</small>
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="blankWallet" class="form-check-input">
+                <label for="blankWallet">Blank Wallet</label>
+                <small class="form-text text-muted">Don't scan blockchain for existing transactions</small>
+            </div>
+            <div id="createWalletMsg" class="alert" style="display: none;"></div>
+            <button type="submit" class="btn btn-primary">Create Wallet</button>
+        </form>
+    </div>
+</div>
+
+<!-- Transaction History Modal -->
+<div id="txModal" class="modal">
+    <div class="modal-content utxo-modal-content">
+        <span class="close" onclick="closeTxModal()">&times;</span>
+        <h2>Transaction History - <span id="txWalletName"></span></h2>
+        <div class="loading" id="txLoading" style="display: none;"></div>
+        <div id="txError" class="error-message" style="display: none;">
+            <p>Unable to fetch transactions. Please check if the node is running.</p>
+        </div>
+        <div id="txContent">
+            <div class="tx-summary">
+                <div>Total Transactions: <span id="txCount">0</span></div>
+            </div>
+            <div class="utxo-table-container">
+                <table class="utxo-table tx-table">
+                    <colgroup>
+                        <col style="width: 15%">
+                        <col style="width: 15%">
+                        <col style="width: 15%">
+                        <col style="width: 40%">
+                        <col style="width: 15%">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th class="date-col">Date</th>
+                            <th class="amount-col">Amount (BTC)</th>
+                            <th class="category-col">Type</th>
+                            <th class="txid-col">Transaction ID</th>
+                            <th class="conf-col">Confirmations</th>
+                        </tr>
+                    </thead>
+                    <tbody id="txTableBody">
+                        <!-- Transaction rows will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination-controls">
+                <div class="pagination-info">
+                    Showing <span id="txStartRange">1</span>-<span id="txEndRange">10</span> of <span id="txTotalItems">0</span> transactions
+                </div>
+                <div class="pagination-buttons">
+                    <button id="txPrevPage" onclick="prevTxPage()" disabled>Previous</button>
+                    <span id="txCurrentPage">Page 1</span>
+                    <button id="txNextPage" onclick="nextTxPage()" disabled>Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transaction Detail Modal -->
+<div id="txDetailModal" class="modal">
+    <div class="modal-content utxo-modal-content">
+        <span class="close" onclick="closeTxDetailModal()">&times;</span>
+        <h2>Transaction Details</h2>
+        <div class="loading" id="txDetailLoading" style="display: none;"></div>
+        <div id="txDetailError" class="error-message" style="display: none;">
+            <p>Unable to fetch transaction details. Please check if the node is running.</p>
+        </div>
+        <div id="txDetailContent">
+            <div class="tx-detail-summary">
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Transaction ID:</span>
+                    <span id="txDetailId" class="tx-detail-value"></span>
+                </div>
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Amount:</span>
+                    <span id="txDetailAmount" class="tx-detail-value"></span>
+                </div>
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Fee:</span>
+                    <span id="txDetailFee" class="tx-detail-value"></span>
+                </div>
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Date:</span>
+                    <span id="txDetailDate" class="tx-detail-value"></span>
+                </div>
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Confirmations:</span>
+                    <span id="txDetailConfirmations" class="tx-detail-value"></span>
+                </div>
+                <div class="tx-detail-item">
+                    <span class="tx-detail-label">Block:</span>
+                    <span id="txDetailBlock" class="tx-detail-value"></span>
+                </div>
+            </div>
+            
+            <h3>Details</h3>
+            <div class="tx-detail-section">
+                <h4>Inputs</h4>
+                <div id="txDetailInputs" class="tx-detail-io"></div>
+                
+                <h4>Outputs</h4>
+                <div id="txDetailOutputs" class="tx-detail-io"></div>
+                
+                <h4>Raw Transaction</h4>
+                <div class="tx-detail-raw">
+                    <pre id="txDetailRaw"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- UTXO Viewer Modal -->
+<div id="utxoModal" class="modal">
+    <div class="modal-content utxo-modal-content">
+        <span class="close" onclick="closeUtxoModal()">&times;</span>
+        <h2>UTXO Details - <span id="utxoWalletName"></span></h2>
+        <div class="loading" id="utxoLoading" style="display: none;"></div>
+        <div id="utxoError" class="error-message" style="display: none;">
+            <p>Unable to fetch UTXOs. Please check if the node is running.</p>
+        </div>
+        <div id="utxoContent">
+            <div class="utxo-summary">
+                <div>Total UTXOs: <span id="utxoCount">0</span></div>
+                <div>Total Value: <span id="utxoTotalValue">0</span> BTC</div>
+            </div>
+            <div class="utxo-table-container">
+                <table class="utxo-table">
+                    <colgroup>
+                        <col style="width: 15%">
+                        <col style="width: 30%">
+                        <col style="width: 15%">
+                        <col style="width: 30%">
+                        <col style="width: 10%">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th class="amount-col">Amount (BTC)</th>
+                            <th class="address-col">Address</th>
+                            <th class="conf-col">Confirmations</th>
+                            <th class="txid-col">Transaction ID</th>
+                            <th class="vout-col">Vout</th>
+                        </tr>
+                    </thead>
+                    <tbody id="utxoTableBody">
+                        <!-- UTXO rows will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination-controls">
+                <div class="pagination-info">
+                    Showing <span id="utxoStartRange">0</span>-<span id="utxoEndRange">0</span> of <span id="utxoTotalItems">0</span> UTXOs
+                </div>
+                <div class="pagination-buttons">
+                    <button id="utxoPrevPage" class="btn btn-sm btn-secondary" disabled>&laquo; Previous</button>
+                    <span id="utxoCurrentPage" class="current-page">Page 1</span>
+                    <button id="utxoNextPage" class="btn btn-sm btn-secondary" disabled>Next &raquo;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_javascript %}
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    // Load wallet balance
+    fetchBalance();
+});
+
+// Fetch wallet balance
+function fetchBalance() {
+    const balanceLoading = document.getElementById('balanceLoading');
+    const balanceContent = document.getElementById('balanceContent');
+    const noWalletContent = document.getElementById('noWalletContent');
+    const balanceError = document.getElementById('balanceError');
+    const totalBalanceAmount = document.getElementById('totalBalanceAmount');
+    const walletListContainer = document.getElementById('walletListContainer');
+    const individualWallets = document.getElementById('individualWallets');
+    
+    // Hide all content and show loading
+    balanceContent.style.display = 'none';
+    noWalletContent.style.display = 'none';
+    balanceError.style.display = 'none';
+    balanceLoading.style.display = 'block';
+    
+    fetch('/api/wallet/balance/')
+        .then(response => {
+            if (!response.ok) {
+                if (response.status === 502) {
+                    // Check if error is due to no wallet loaded
+                    return response.text().then(text => {
+                        if (text.includes('No wallet is loaded')) {
+                            throw new Error('no-wallet');
+                        } else {
+                            throw new Error('Failed to fetch balance: ' + text);
+                        }
+                    });
+                }
+                throw new Error('Failed to fetch balance');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Display total balance
+            totalBalanceAmount.textContent = data.total_balance + ' BTC';
+            
+            // Check if we have individual wallets
+            if (data.wallets && data.wallets.length > 0) {
+                // Show individual wallets section
+                individualWallets.style.display = 'block';
+                
+                // Clear previous wallet list
+                walletListContainer.innerHTML = '';
+                
+                // Add each wallet to the list
+                data.wallets.forEach(wallet => {
+                    const walletItem = document.createElement('div');
+                    walletItem.className = 'wallet-item';
+                    
+                    let walletContent = `
+                        <div class="wallet-name">${wallet.name}</div>
+                        <div class="wallet-balance">${wallet.balance} BTC</div>
+                        <button class="btn btn-secondary fund-wallet-btn" data-wallet="${wallet.name}">Fund</button>
+                        <button class="btn btn-secondary view-utxos-btn" data-wallet="${wallet.name}">View UTXOs</button>
+                        <button class="btn btn-secondary view-txs-btn" data-wallet="${wallet.name}">Transactions</button>
+                    `;
+                    
+                    // Add error message if present
+                    if (wallet.error) {
+                        walletContent += `<div class="wallet-error">Error: ${wallet.error}</div>`;
+                    }
+                    
+                    walletItem.innerHTML = walletContent;
+                    walletListContainer.appendChild(walletItem);
+                });
+            } else {
+                // Hide individual wallets section if there's only one wallet
+                individualWallets.style.display = 'none';
+            }
+            
+            // Show balance content
+            balanceLoading.style.display = 'none';
+            balanceContent.style.display = 'block';
+
+            // Add event listeners for Fund buttons
+            document.querySelectorAll('.fund-wallet-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const walletName = this.getAttribute('data-wallet');
+                    fundWallet(walletName);
+                });
+            });
+            
+            // Add event listeners for View UTXOs buttons
+            document.querySelectorAll('.view-utxos-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const walletName = this.getAttribute('data-wallet');
+                    fetchUtxos(walletName);
+                });
+            });
+            
+
+            
+            // Add event listeners for View Transactions buttons
+            document.querySelectorAll('.view-txs-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const walletName = this.getAttribute('data-wallet');
+                    console.log('Transactions button clicked for wallet:', walletName);
+                    fetchTransactions(walletName);
+                });
+            });
+        })
+        .catch(error => {
+            console.error('Error fetching balance:', error);
+            balanceLoading.style.display = 'none';
+            
+            if (error.message === 'no-wallet') {
+                // Show the no wallet content
+                noWalletContent.style.display = 'block';
+            } else {
+                // Show the error message
+                balanceError.style.display = 'block';
+            }
+        });
+}
+
+// Global variables for UTXO pagination
+let currentUtxoPage = 1;
+let utxoPageSize = 10;
+let totalUtxos = [];
+let currentWallet = '';
+
+// Global variables for transaction pagination
+let currentTxPage = 1;
+let txPageSize = 10;
+let totalTransactions = [];
+let currentTxWallet = '';
+const ITEMS_PER_PAGE = 10;
+
+// Fetch UTXOs for a specific wallet
+function fetchUtxos(walletName) {
+    const utxoLoading = document.getElementById('utxoLoading');
+    const utxoModal = document.getElementById('utxoModal');
+    const utxoError = document.getElementById('utxoError');
+    const utxoContent = document.getElementById('utxoContent');
+    const utxoWalletName = document.getElementById('utxoWalletName');
+    const utxoCount = document.getElementById('utxoCount');
+    const utxoTotalValue = document.getElementById('utxoTotalValue');
+    
+    // Reset pagination
+    currentPage = 1;
+    
+    // Update the wallet name in the header
+    utxoWalletName.textContent = walletName;
+    
+    // Show modal and loading state
+    utxoModal.style.display = 'block';
+    utxoLoading.style.display = 'block';
+    utxoContent.style.display = 'none';
+    utxoError.style.display = 'none';
+    
+    // Fetch UTXOs from the API
+    fetch('/api/wallet/utxos/')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to fetch UTXOs');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Find the wallet's UTXOs (backend returns an object, not array)
+            const walletUtxos = data.wallets[walletName];
+            if (!walletUtxos) {
+                throw new Error('Wallet not found in UTXO data');
+            }
+            // Construct walletData for compatibility
+            const walletData = {
+                utxos: walletUtxos,
+                count: walletUtxos.length
+            };
+            // Store the utxo data for pagination
+            currentUtxoData = walletData;
+            
+            // Check if we have UTXOs
+            if (walletData.utxos && walletData.utxos.length > 0) {
+                utxoCount.textContent = walletData.count;
+                
+                // Calculate total value
+                const totalValue = walletData.utxos.reduce((sum, utxo) => sum + utxo.amount, 0);
+                utxoTotalValue.textContent = totalValue.toFixed(8);
+                
+                // Setup pagination listeners
+                setupPaginationControls();
+                
+                // Display the first page
+                displayUtxoPage(1);
+                
+                // Show content
+                utxoLoading.style.display = 'none';
+                utxoContent.style.display = 'block';
+            } else {
+                // No UTXOs
+                utxoCount.textContent = '0';
+                utxoTotalValue.textContent = '0';
+                
+                // Reset pagination display
+                document.getElementById('utxoStartRange').textContent = '0';
+                document.getElementById('utxoEndRange').textContent = '0';
+                document.getElementById('utxoTotalItems').textContent = '0';
+                document.getElementById('utxoCurrentPage').textContent = 'Page 1';
+                document.getElementById('utxoPrevPage').disabled = true;
+                document.getElementById('utxoNextPage').disabled = true;
+                
+                const utxoTableBody = document.getElementById('utxoTableBody');
+                utxoTableBody.innerHTML = '';
+                const row = document.createElement('tr');
+                row.innerHTML = '<td colspan="5" class="no-utxos">No UTXOs found for this wallet</td>';
+                utxoTableBody.appendChild(row);
+                
+                // Show content
+                utxoLoading.style.display = 'none';
+                utxoContent.style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching UTXOs:', error);
+            utxoLoading.style.display = 'none';
+            utxoError.style.display = 'block';
+        });
+}
+
+// Function to display a specific page of UTXOs
+function displayUtxoPage(page) {
+    if (!currentUtxoData || !currentUtxoData.utxos) return;
+    
+    const utxos = currentUtxoData.utxos;
+    const totalItems = utxos.length;
+    const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+    
+    // Validate page number
+    if (page < 1) page = 1;
+    if (page > totalPages) page = totalPages;
+    
+    currentPage = page;
+    
+    // Calculate start and end indices
+    const startIndex = (page - 1) * ITEMS_PER_PAGE;
+    const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
+    
+    // Update pagination display
+    document.getElementById('utxoStartRange').textContent = startIndex + 1;
+    document.getElementById('utxoEndRange').textContent = endIndex;
+    document.getElementById('utxoTotalItems').textContent = totalItems;
+    document.getElementById('utxoCurrentPage').textContent = `Page ${page} of ${totalPages}`;
+    
+    // Enable/disable pagination buttons
+    document.getElementById('utxoPrevPage').disabled = page <= 1;
+    document.getElementById('utxoNextPage').disabled = page >= totalPages;
+    
+    // Display UTXOs for the current page
+    const utxoTableBody = document.getElementById('utxoTableBody');
+    utxoTableBody.innerHTML = '';
+    
+    for (let i = startIndex; i < endIndex; i++) {
+        const utxo = utxos[i];
+        // Format the txid to be shorter but with hover functionality to see full txid
+        const txidShort = utxo.txid.substring(0, 8) + '...' + utxo.txid.substring(utxo.txid.length - 8);
+        
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${utxo.amount}</td>
+            <td class="address-cell" title="${utxo.address}">${utxo.address}</td>
+            <td>${utxo.confirmations}</td>
+            <td class="txid-cell" title="${utxo.txid}">${txidShort}</td>
+            <td>${utxo.vout}</td>
+        `;
+        utxoTableBody.appendChild(row);
+    }
+}
+
+// Setup pagination controls
+function setupPaginationControls() {
+    document.getElementById('utxoPrevPage').onclick = function() {
+        if (currentPage > 1) {
+            displayUtxoPage(currentPage - 1);
+        }
+    };
+    
+    document.getElementById('utxoNextPage').onclick = function() {
+        if (currentUtxoData && currentUtxoData.utxos) {
+            const totalPages = Math.ceil(currentUtxoData.utxos.length / ITEMS_PER_PAGE);
+            if (currentPage < totalPages) {
+                displayUtxoPage(currentPage + 1);
+            }
+        }
+    };
+}
+
+// Fund wallet function
+function fundWallet(walletName) {
+    const nblocks = 1; // Default to mining 1 block for regtest
+    fetch('/api/wallet/fund/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ wallet_name: walletName, nblocks: nblocks })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error + (data.details ? '\n' + data.details : ''));
+        } else if (data.network === 'regtest') {
+            alert(data.message);
+            fetchBalance();
+        } else if (data.network === 'testnet') {
+            alert(data.message + '\nAddress: ' + data.address + '\nFaucet: ' + data.faucet_url);
+        } else {
+            alert('Unknown response.');
+        }
+    })
+    .catch(error => {
+        alert('Failed to fund wallet: ' + error);
+    });
+}
+
+// Create Wallet Modal Functions
+function openCreateWalletModal() {
+    document.getElementById('createWalletModal').style.display = 'block';
+    document.getElementById('createWalletMsg').style.display = 'none';
+    document.getElementById('createWalletForm').reset();
+}
+
+function closeCreateWalletModal() {
+    document.getElementById('createWalletModal').style.display = 'none';
+}
+
+// UTXO Modal Functions
+function closeUtxoModal() {
+    document.getElementById('utxoModal').style.display = 'none';
+}
+
+// Close transaction modal
+function closeTxModal() {
+    document.getElementById('txModal').style.display = 'none';
+}
+
+// Close transaction detail modal
+function closeTxDetailModal() {
+    document.getElementById('txDetailModal').style.display = 'none';
+}
+
+// Fetch transaction history for a specific wallet
+function fetchTransactions(walletName) {
+    const txModal = document.getElementById('txModal');
+    const txLoading = document.getElementById('txLoading');
+    const txContent = document.getElementById('txContent');
+    const txError = document.getElementById('txError');
+    const txWalletName = document.getElementById('txWalletName');
+    
+    // Reset current page
+    currentTxPage = 1;
+    currentTxWallet = walletName;
+    
+    // Show modal and loading
+    txModal.style.display = 'block';
+    txContent.style.display = 'none';
+    txError.style.display = 'none';
+    txLoading.style.display = 'block';
+    txWalletName.textContent = walletName;
+    
+    // Fetch transactions
+    const url = walletName ? `/api/wallet/transactions/?wallet=${walletName}` : '/api/wallet/transactions/';
+    
+    fetch(url)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Store transaction data for pagination
+            totalTransactions = data.transactions || [];
+            
+            // Show transaction count
+            document.getElementById('txCount').textContent = totalTransactions.length;
+            
+            // Display first page
+            if (totalTransactions.length > 0) {
+                displayTxPage(1);
+                
+                // Show content
+                txLoading.style.display = 'none';
+                txContent.style.display = 'block';
+            } else {
+                // No transactions
+                document.getElementById('txCount').textContent = '0';
+                
+                // Reset pagination display
+                document.getElementById('txStartRange').textContent = '0';
+                document.getElementById('txEndRange').textContent = '0';
+                document.getElementById('txTotalItems').textContent = '0';
+                document.getElementById('txCurrentPage').textContent = 'Page 1';
+                document.getElementById('txPrevPage').disabled = true;
+                document.getElementById('txNextPage').disabled = true;
+                
+                const txTableBody = document.getElementById('txTableBody');
+                txTableBody.innerHTML = '';
+                const row = document.createElement('tr');
+                row.innerHTML = '<td colspan="5" class="no-txs">No transactions found for this wallet</td>';
+                txTableBody.appendChild(row);
+                
+                // Show content
+                txLoading.style.display = 'none';
+                txContent.style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching transactions:', error);
+            txLoading.style.display = 'none';
+            txError.style.display = 'block';
+        });
+}
+
+// Display a page of transactions
+function displayTxPage(page) {
+    const startIndex = (page - 1) * txPageSize;
+    const endIndex = Math.min(startIndex + txPageSize, totalTransactions.length);
+    const transactions = totalTransactions.slice(startIndex, endIndex);
+    
+    // Update pagination info
+    document.getElementById('txStartRange').textContent = startIndex + 1;
+    document.getElementById('txEndRange').textContent = endIndex;
+    document.getElementById('txTotalItems').textContent = totalTransactions.length;
+    document.getElementById('txCurrentPage').textContent = `Page ${page}`;
+    
+    // Enable/disable pagination buttons
+    document.getElementById('txPrevPage').disabled = page === 1;
+    document.getElementById('txNextPage').disabled = endIndex >= totalTransactions.length;
+    
+    // Update table contents
+    const txTableBody = document.getElementById('txTableBody');
+    txTableBody.innerHTML = '';
+    
+    transactions.forEach(tx => {
+        const row = document.createElement('tr');
+        
+        // Format date
+        const date = new Date(tx.time * 1000);
+        const formattedDate = date.toLocaleString();
+        
+        // Format amount with sign and color
+        const amount = parseFloat(tx.amount);
+        const amountClass = amount < 0 ? 'negative-amount' : 'positive-amount';
+        
+        row.innerHTML = `
+            <td>${formattedDate}</td>
+            <td class="${amountClass}">${amount} BTC</td>
+            <td>${tx.category}</td>
+            <td><a href="#" onclick="viewTransactionDetails('${tx.txid}', '${currentTxWallet}'); return false;">${tx.txid.substr(0, 16)}...</a></td>
+            <td>${tx.confirmations}</td>
+        `;
+        
+        txTableBody.appendChild(row);
+    });
+    
+    // Update current page
+    currentTxPage = page;
+}
+
+// View transaction details
+function viewTransactionDetails(txid, walletName) {
+    const txDetailModal = document.getElementById('txDetailModal');
+    const txDetailLoading = document.getElementById('txDetailLoading');
+    const txDetailContent = document.getElementById('txDetailContent');
+    const txDetailError = document.getElementById('txDetailError');
+    
+    // Show modal and loading
+    txDetailModal.style.display = 'block';
+    txDetailContent.style.display = 'none';
+    txDetailError.style.display = 'none';
+    txDetailLoading.style.display = 'block';
+    
+    // Fetch transaction details
+    const url = walletName ? 
+        `/api/wallet/transactions/${txid}/?wallet=${walletName}` : 
+        `/api/wallet/transactions/${txid}/`;
+    
+    fetch(url)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Populate transaction details
+            document.getElementById('txDetailId').textContent = data.txid;
+            document.getElementById('txDetailAmount').textContent = `${data.amount} BTC`;
+            document.getElementById('txDetailFee').textContent = data.fee ? `${data.fee} BTC` : 'N/A';
+            
+            // Format date
+            const date = new Date(data.time * 1000);
+            document.getElementById('txDetailDate').textContent = date.toLocaleString();
+            
+            document.getElementById('txDetailConfirmations').textContent = data.confirmations;
+            document.getElementById('txDetailBlock').textContent = data.blockhash ? data.blockhash : 'Unconfirmed';
+            
+            // Display raw transaction
+            document.getElementById('txDetailRaw').textContent = JSON.stringify(data, null, 2);
+            
+            // Display inputs and outputs if available
+            const inputsContainer = document.getElementById('txDetailInputs');
+            const outputsContainer = document.getElementById('txDetailOutputs');
+            
+            inputsContainer.innerHTML = '';
+            outputsContainer.innerHTML = '';
+            
+            if (data.details) {
+                data.details.forEach(detail => {
+                    const detailElement = document.createElement('div');
+                    detailElement.className = 'tx-detail-io-item';
+                    
+                    if (detail.category === 'receive') {
+                        detailElement.innerHTML = `
+                            <div><strong>Address:</strong> ${detail.address}</div>
+                            <div><strong>Amount:</strong> ${detail.amount} BTC</div>
+                        `;
+                        outputsContainer.appendChild(detailElement);
+                    } else if (detail.category === 'send') {
+                        detailElement.innerHTML = `
+                            <div><strong>Address:</strong> ${detail.address}</div>
+                            <div><strong>Amount:</strong> ${Math.abs(detail.amount)} BTC</div>
+                        `;
+                        inputsContainer.appendChild(detailElement);
+                    }
+                });
+            }
+            
+            // Show content
+            txDetailLoading.style.display = 'none';
+            txDetailContent.style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error fetching transaction details:', error);
+            txDetailLoading.style.display = 'none';
+            txDetailError.style.display = 'block';
+        });
+}
+
+// Navigate to previous transaction page
+function prevTxPage() {
+    if (currentTxPage > 1) {
+        displayTxPage(currentTxPage - 1);
+    }
+}
+
+// Navigate to next transaction page
+function nextTxPage() {
+    const maxPage = Math.ceil(totalTransactions.length / txPageSize);
+    if (currentTxPage < maxPage) {
+        displayTxPage(currentTxPage + 1);
+    }
+}
+
+// Handle wallet creation form submission
+document.getElementById('createWalletForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const walletName = document.getElementById('walletName').value;
+    const disablePrivateKeys = document.getElementById('disablePrivateKeys').checked;
+    const blankWallet = document.getElementById('blankWallet').checked;
+    const msgContainer = document.getElementById('createWalletMsg');
+    
+    // Clear previous messages
+    msgContainer.className = 'alert';
+    msgContainer.style.display = 'none';
+    
+    // Create wallet data object
+    const walletData = {
+        name: walletName,
+        disable_private_keys: disablePrivateKeys,
+        blank: blankWallet
+    };
+    
+    // Send request to create wallet
+    fetch('/api/wallet/create/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(walletData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            // Show error message
+            msgContainer.textContent = data.error + (data.details ? ': ' + data.details : '');
+            msgContainer.className = 'alert alert-error';
+            msgContainer.style.display = 'block';
+        } else {
+            // Close the modal immediately
+            closeCreateWalletModal();
+            // Show success message (optionally, could use a toast or alert instead)
+            msgContainer.textContent = data.message || 'Wallet created successfully!';
+            msgContainer.className = 'alert alert-success';
+            msgContainer.style.display = 'block';
+            // Refresh wallet list right away
+            fetchBalance();
+        }
+    })
+    .catch(error => {
+        console.error('Error creating wallet:', error);
+        msgContainer.textContent = 'Failed to create wallet: ' + error;
+        msgContainer.className = 'alert alert-error';
+        msgContainer.style.display = 'block';
+    });
+});
+
+// Utility function to get CSRF token for POST requests
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+{% endblock %}
+
+{% block additional_styles %}
+<style>
+    /* Make wallet tab full width */
+    .wallet-container.full-width, .balance-card.full-width {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0;
+        box-sizing: border-box;
+    }
+    .wallet-info-status, .wallet-balance-breakdown {
+        margin-bottom: 24px;
+        background: #fafbfc;
+        border-radius: 6px;
+        padding: 18px 24px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .wallet-info-grid, .balance-breakdown-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px 32px;
+        margin-top: 10px;
+    }
+    .wallet-info-grid div, .balance-breakdown-grid div {
+        font-size: 1rem;
+        color: #333;
+    }
+    /* UTXO Styles */
+    /* Make UTXO modal fullscreen */
+    #utxoModal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.7);
+        z-index: 1000;
+        overflow: hidden;
+    }
+    
+    .utxo-modal-content {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        overflow-x: auto;
+        padding: 30px;
+        border-radius: 0;
+        box-sizing: border-box;
+        margin: 0;
+        background-color: #fff;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    /* Make the UTXO table responsive and larger */
+    #utxoContent {
+        width: 98%;
+        max-width: 1800px;
+        margin: 0 auto;
+        height: calc(100% - 80px);
+        display: flex;
+        flex-direction: column;
+    }
+    
+    /* Table container with scrolling */
+    .utxo-table-container {
+        flex: 1;
+        overflow-y: auto;
+        margin-bottom: 20px;
+        min-height: 450px;
+        width: 100%;
+        height: 70%;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    
+    .utxo-modal-content .utxo-table {
+        width: 100%;
+        table-layout: fixed;
+        overflow-wrap: break-word;
+        flex: 1;
+    }
+    
+    /* Table header styling */
+    .utxo-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+    }
+    
+    /* Column-specific styling */
+    .amount-col { min-width: 150px; text-align: center; }
+    .address-col { min-width: 300px; text-align: left; }
+    .conf-col { min-width: 150px; text-align: center; }
+    .txid-col { min-width: 300px; text-align: left; }
+    .vout-col { min-width: 100px; text-align: center; }
+    
+    /* All header cells */
+    .utxo-table th {
+        background-color: #f0f0f0;
+        padding: 15px 10px;
+        font-weight: bold;
+        white-space: nowrap;
+        border-bottom: 2px solid #ccc;
+        border-right: 1px solid #ccc;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        font-size: 14px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    
+    .utxo-table th:last-child {
+        border-right: none;
+    }
+    
+    /* Table cell styling */
+    .utxo-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #eee;
+        border-right: 1px solid #eee;
+    }
+    
+    .utxo-table td:last-child {
+        border-right: none;
+    }
+    
+    /* Better close button for fullscreen */
+    #utxoModal .close {
+        position: absolute;
+        top: 20px;
+        right: 30px;
+        font-size: 28px;
+        font-weight: bold;
+        color: #333;
+        transition: 0.3s;
+    }
+    
+    #utxoModal .close:hover {
+        color: #666;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    
+    /* Fullscreen modal title styling */
+    #utxoModal h2 {
+        color: #333;
+        margin-top: 10px;
+        margin-bottom: 30px;
+    }
+    
+    .utxo-summary {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 15px;
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .utxo-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    
+    .utxo-table th, .utxo-table td {
+        padding: 8px 12px;
+        text-align: left;
+        border-bottom: 1px solid #ddd;
+    }
+    
+    .utxo-table th {
+        background-color: #f4f4f4;
+    }
+    
+    .utxo-table tr:hover {
+        background-color: #f9f9f9;
+    }
+    
+    .no-utxos, .no-txs {
+        text-align: center;
+        padding: 20px;
+        color: #999;
+    }
+    
+    #utxoWalletName {
+        color: #007bff;
+    }
+    
+    /* Transaction history styles */
+    .tx-summary {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        font-weight: bold;
+    }
+    
+    .negative-amount {
+        color: #d9534f;
+    }
+    
+    .positive-amount {
+        color: #5cb85c;
+    }
+    
+    /* Transaction detail styles */
+    .tx-detail-summary {
+        display: flex;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 15px;
+    }
+    
+    .tx-detail-item {
+        width: 33.33%;
+        padding: 8px 15px;
+        margin-bottom: 10px;
+    }
+    
+    .tx-detail-label {
+        font-weight: bold;
+        margin-right: 8px;
+    }
+    
+    .tx-detail-section {
+        margin-top: 20px;
+    }
+    
+    .tx-detail-section h4 {
+        margin-top: 15px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .tx-detail-io {
+        margin-bottom: 20px;
+    }
+    
+    .tx-detail-io-item {
+        background: #f9f9f9;
+        padding: 10px 15px;
+        margin-bottom: 8px;
+        border-radius: 4px;
+        border-left: 3px solid #ddd;
+    }
+    
+    .tx-detail-raw {
+        background: #f5f5f5;
+        padding: 15px;
+        border-radius: 4px;
+        overflow-x: auto;
+    }
+    
+    .tx-detail-raw pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+    
+    /* Pagination styles */
+    .pagination-controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 20px;
+        padding: 10px 0;
+        border-top: 1px solid #ddd;
+    }
+    
+    .pagination-info {
+        color: #666;
+    }
+    
+    .pagination-buttons {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .current-page {
+        display: inline-block;
+        padding: 5px 10px;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+        font-weight: bold;
+    }
+    .wallet-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    
+    .balance-card {
+        margin-bottom: 2rem;
+    }
+    
+    .balance-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    
+    .balance-amount {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #f7931a;
+        margin: 1rem 0;
+    }
+    
+    #individualWallets {
+        margin-top: 30px;
+        border-top: 1px solid #e0e0e0;
+        padding-top: 20px;
+    }
+    
+    .wallet-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .wallet-item {
+        background: #f8f9fa;
+        border-radius: 6px;
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .wallet-name {
+        font-weight: bold;
+        font-size: 1.1em;
+    }
+    
+    .wallet-balance {
+        font-family: monospace;
+        font-size: 1.1em;
+    }
+    
+    .wallet-error {
+        color: #dc3545;
+        margin-top: 5px;
+        font-size: 0.9em;
+    }
+    
+    .no-wallet-message {
+        text-align: center;
+        padding: 30px;
+        color: #6c757d;
+    }
+    
+    .no-wallet-message p {
+        margin-bottom: 10px;
+    }
+    
+    .error-message {
+        color: #721c24;
+        padding: 1rem;
+        text-align: center;
+    }
+    
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0, 0, 0, 0.4);
+    }
+    
+    .modal-content {
+        background-color: #fefefe;
+        margin: 10% auto;
+        padding: 20px;
+        border: 1px solid #888;
+        border-radius: 8px;
+        width: 80%;
+        max-width: 500px;
+    }
+    
+    .close {
+        color: #aaa;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    
+    .close:hover,
+    .close:focus {
+        color: black;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    
+    .form-group {
+        margin-bottom: 15px;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ced4da;
+        border-radius: 4px;
+    }
+    
+    .checkbox-group {
+        display: flex;
+        align-items: flex-start;
+    }
+    
+    .form-check-input {
+        margin-right: 10px;
+        margin-top: 4px;
+    }
+    
+    .alert {
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 4px;
+    }
+    
+    .alert-error {
+        background-color: #f8d7da;
+        color: #721c24;
+    }
+    
+    .alert-success {
+        background-color: #d4edda;
+        color: #155724;
+    }
+</style>
+{% endblock %}

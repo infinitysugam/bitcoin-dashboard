@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+
+{% block title %}Mempool - Bitcoin Dashboard{% endblock %}
+
+{% block content %}
+<div class="mempool-container">
+    <h1 class="page-title">Mempool</h1>
+    
+    <div class="mempool-overview">
+        <div class="card mempool-stats">
+            <h2>Mempool Statistics</h2>
+            <div class="loading" id="mempoolLoading"></div>
+            <div id="mempoolContent" style="display: none;">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value" id="mempoolSize">--</span>
+                        <span class="stat-label">Transactions</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="mempoolBytes">--</span>
+                        <span class="stat-label">Size</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="mempoolUsage">--</span>
+                        <span class="stat-label">Memory Usage</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="mempoolMinFee">--</span>
+                        <span class="stat-label">Min Relay Fee</span>
+                    </div>
+                </div>
+            </div>
+            <div id="mempoolError" class="error-message" style="display: none;">
+                <p>Unable to fetch mempool data. Please check if the node is running.</p>
+            </div>
+        </div>
+        
+        <div class="card fee-estimates">
+            <h2>Fee Estimates</h2>
+            <div class="loading" id="feesLoading"></div>
+            <div id="feesContent" style="display: none;">
+                <div class="fee-table-container">
+                    <table class="fee-table">
+                        <thead>
+                            <tr>
+                                <th>Target Confirmation</th>
+                                <th>Fee Rate (sat/vB)</th>
+                                <th>Estimate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feeTableBody">
+                            <!-- Fee rows will be inserted here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="feesError" class="error-message" style="display: none;">
+                <p>Unable to fetch fee estimates. Please check if the node is running.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card fee-chart-card">
+        <h2>Fee Estimates Over Time</h2>
+        <div id="feeChartContainer" class="chart-container">
+            <canvas id="feeChart"></canvas>
+        </div>
+        <div class="chart-footer">
+            <p class="chart-note">Data points represent fee estimates for different confirmation targets over time.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block additional_styles %}
+.mempool-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.mempool-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.stat-value {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: #f7931a;
+    margin-bottom: 0.5rem;
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.fee-table-container {
+    overflow-x: auto;
+    margin-top: 1rem;
+}
+
+.fee-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.fee-table th,
+.fee-table td {
+    padding: 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.fee-table th {
+    background-color: #f5f5f5;
+    font-weight: 600;
+}
+
+.fee-table tbody tr:hover {
+    background-color: #f9f9f9;
+}
+
+.fee-rate {
+    font-weight: bold;
+    color: #f7931a;
+}
+
+.chart-container {
+    height: 400px;
+    margin-top: 1.5rem;
+    position: relative;
+}
+
+.chart-footer {
+    margin-top: 1rem;
+    text-align: center;
+}
+
+.chart-note {
+    font-size: 0.9rem;
+    color: #777;
+    font-style: italic;
+}
+
+@media (max-width: 768px) {
+    .mempool-overview {
+        grid-template-columns: 1fr;
+    }
+}
+{% endblock %}
+
+{% block extra_javascript %}
+document.addEventListener('DOMContentLoaded', () => {
+    fetchMempoolInfo();
+    fetchFeeEstimates();
+    
+    // Auto-refresh every 60 seconds
+    setInterval(() => {
+        fetchMempoolInfo();
+        fetchFeeEstimates();
+    }, 60000);
+});
+
+function fetchMempoolInfo() {
+    const loadingEl = document.getElementById('mempoolLoading');
+    const contentEl = document.getElementById('mempoolContent');
+    const errorEl = document.getElementById('mempoolError');
+    
+    loadingEl.style.display = 'flex';
+    contentEl.style.display = 'none';
+    errorEl.style.display = 'none';
+    
+    fetch('/api/mempool/info/')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('mempoolSize').textContent = data.size.toLocaleString();
+            document.getElementById('mempoolBytes').textContent = formatSize(data.bytes);
+            document.getElementById('mempoolUsage').textContent = formatSize(data.usage);
+            document.getElementById('mempoolMinFee').textContent = data.mempoolminfee + ' BTC/kB';
+            
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error fetching mempool data:', error);
+            loadingEl.style.display = 'none';
+            errorEl.style.display = 'block';
+        });
+}
+
+function fetchFeeEstimates() {
+    const loadingEl = document.getElementById('feesLoading');
+    const contentEl = document.getElementById('feesContent');
+    const errorEl = document.getElementById('feesError');
+    
+    loadingEl.style.display = 'flex';
+    contentEl.style.display = 'none';
+    errorEl.style.display = 'none';
+    
+    fetch('/api/mempool/fees/')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            const tableBody = document.getElementById('feeTableBody');
+            tableBody.innerHTML = '';
+            
+            // Sort by confirmation target
+            const targets = Object.keys(data).sort((a, b) => {
+                return parseInt(a.split('_')[0]) - parseInt(b.split('_')[0]);
+            });
+            
+            targets.forEach(target => {
+                const blocks = parseInt(target.split('_')[0]);
+                const estimate = data[target];
+                
+                if (estimate && estimate.feerate !== undefined) {
+                    const row = document.createElement('tr');
+                    
+                    // Convert BTC/kB to sat/vB for readability
+                    const satPerVbyte = Math.round(estimate.feerate * 100000000 / 1000);
+                    
+                    let timeEstimate = '';
+                    if (blocks === 1) {
+                        timeEstimate = 'Next block (~10 minutes)';
+                    } else if (blocks <= 6) {
+                        timeEstimate = `~${blocks * 10} minutes`;
+                    } else if (blocks === 12) {
+                        timeEstimate = '~2 hours';
+                    } else if (blocks === 24) {
+                        timeEstimate = '~4 hours';
+                    }
+                    
+                    row.innerHTML = `
+                        <td>${blocks} blocks</td>
+                        <td class="fee-rate">${satPerVbyte} sat/vB</td>
+                        <td>${timeEstimate}</td>
+                    `;
+                    
+                    tableBody.appendChild(row);
+                }
+            });
+            
+            updateFeeChart(data);
+            
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error fetching fee estimates:', error);
+            loadingEl.style.display = 'none';
+            errorEl.style.display = 'block';
+        });
+}
+
+function updateFeeChart(feeData) {
+    const ctx = document.getElementById('feeChart').getContext('2d');
+    
+    // Extract data for chart
+    const labels = [];
+    const datasets = [];
+    
+    // Sort by confirmation target
+    const targets = Object.keys(feeData).sort((a, b) => {
+        return parseInt(a.split('_')[0]) - parseInt(b.split('_')[0]);
+    });
+    
+    targets.forEach(target => {
+        const blocks = parseInt(target.split('_')[0]);
+        const estimate = feeData[target];
+        
+        if (estimate && estimate.feerate !== undefined) {
+            labels.push(`${blocks} blocks`);
+            
+            // Convert BTC/kB to sat/vB for readability
+            const satPerVbyte = Math.round(estimate.feerate * 100000000 / 1000);
+            datasets.push(satPerVbyte);
+        }
+    });
+    
+    // If chart already exists, destroy it
+    if (window.feeChart) {
+        window.feeChart.destroy();
+    }
+    
+    // Create new chart
+    window.feeChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Fee Rate (sat/vB)',
+                data: datasets,
+                backgroundColor: 'rgba(247, 147, 26, 0.7)',
+                borderColor: 'rgba(247, 147, 26, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Fee Rate (sat/vB)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Confirmation Target'
+                    }
+                }
+            }
+        }
+    });
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) {
+        return bytes + ' bytes';
+    } else if (bytes < 1024 * 1024) {
+        return (bytes / 1024).toFixed(2) + ' KB';
+    } else {
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+}
+{% endblock %}
