@@ -94,7 +94,7 @@ def list_blocks(request):
     """
     try:
         # Get count parameter, default to 10 blocks
-        count = min(int(request.query_params.get('count', 10)), 50)
+        count = min(int(request.query_params.get('count', 10)), 1000)
         
         # Get the current block count
         block_count = bitcoin_rpc.get_block_count()
@@ -151,9 +151,14 @@ def block_info(request, block_hash_or_height):
 def transaction_info(request, txid):
     """
     Returns detailed information about a specific transaction.
+    Uses a smarter lookup that can find transactions in any wallet.
     """
     try:
-        tx_data = bitcoin_rpc.get_transaction(txid)
+        # Get wallet name from query parameter if provided
+        wallet = request.query_params.get('wallet', None)
+        
+        # Use the new find_transaction method that searches both wallet and blockchain
+        tx_data = bitcoin_rpc.find_transaction(txid, wallet_name=wallet)
         return Response(tx_data)
     except Exception as e:
         print(f"RPC error in transaction_info({txid}):", e)
@@ -194,6 +199,43 @@ def mempool_fees(request):
         )
 
 # Wallet management views
+
+@api_view(['POST'])
+def mine_blocks(request):
+    """
+    Mine a specified number of blocks using a chosen wallet (regtest only).
+    This is useful for confirming transactions in test environments.
+    """
+    try:
+        wallet = request.data.get('wallet')
+        blocks = int(request.data.get('blocks', 1))
+        
+        if not wallet:
+            return Response(
+                {'error': 'Wallet name is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Cap the number of blocks to prevent abuse
+        if blocks > 10:
+            blocks = 10
+        elif blocks < 1:
+            blocks = 1
+            
+        # Mine the blocks
+        block_hashes = bitcoin_rpc.generate_blocks(wallet, blocks)
+        
+        return Response({
+            'message': f'Successfully mined {blocks} new block(s)',
+            'blocks': blocks,
+            'hashes': block_hashes
+        })
+    except Exception as e:
+        print(f"Error mining blocks: {str(e)}")
+        return Response(
+            {'error': f'Failed to mine blocks: {str(e)}'},
+            status=status.HTTP_502_BAD_GATEWAY
+        )
 
 @api_view(['POST'])
 def fund_wallet(request):
@@ -266,11 +308,20 @@ def create_wallet(request):
 @api_view(['POST'])
 def generate_address(request):
     """
-    Generate a new Bitcoin address.
+    Generate a new Bitcoin address for a specific wallet.
     """
     try:
+        # Get required parameters
         label = request.data.get('label', '')
+        wallet_name = request.data.get('wallet')
         address_type = request.data.get('address_type', 'legacy')
+        
+        # Validate wallet parameter
+        if not wallet_name:
+            return Response(
+                {'error': 'Wallet name is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         
         # Validate address_type parameter
         valid_types = ['legacy', 'p2sh-segwit', 'bech32']
@@ -280,8 +331,16 @@ def generate_address(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
             
-        new_address = bitcoin_rpc.get_new_address(label, address_type)
-        return Response({'address': new_address})
+        # Generate new address for the specific wallet
+        try:
+            new_address = bitcoin_rpc.get_new_address(wallet_name, label, address_type)
+            return Response({'address': new_address, 'wallet': wallet_name})
+        except Exception as wallet_err:
+            print(f"Error generating address for wallet {wallet_name}:", wallet_err)
+            return Response(
+                {'error': f'Failed to generate address for wallet {wallet_name}', 'details': str(wallet_err)},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
     except Exception as e:
         print("RPC error in generate_address():", e)
         return Response(
@@ -292,11 +351,47 @@ def generate_address(request):
 @api_view(['GET'])
 def list_addresses(request):
     """
-    List receiving addresses and their balances.
+    List receiving addresses and their balances for all wallets or a specific wallet.
     """
     try:
-        addresses = bitcoin_rpc.list_received_by_address(minconf=0, include_empty=True)
-        return Response(addresses)
+        # Get wallet name from query params if provided, otherwise list addresses for all wallets
+        wallet_name = request.query_params.get('wallet', None)
+        
+        if wallet_name:
+            # Get addresses for a specific wallet
+            try:
+                addresses = bitcoin_rpc.list_received_by_address(wallet_name, 0, True)
+                return Response({'wallet': wallet_name, 'addresses': addresses})
+            except Exception as wallet_err:
+                print(f"Error getting addresses for wallet {wallet_name}:", wallet_err)
+                return Response(
+                    {'error': f'Failed to list addresses for wallet {wallet_name}', 'details': str(wallet_err)},
+                    status=status.HTTP_502_BAD_GATEWAY
+                )
+        else:
+            # Get all wallets and their addresses
+            wallets = bitcoin_rpc.list_wallets()
+            all_addresses = []
+            wallet_addresses = {}
+            
+            for wallet in wallets:
+                try:
+                    addresses = bitcoin_rpc.list_received_by_address(wallet, 0, True)
+                    
+                    # Add wallet name to each address
+                    for addr in addresses:
+                        addr['wallet'] = wallet
+                        all_addresses.append(addr)
+                    
+                    wallet_addresses[wallet] = addresses
+                except Exception as wallet_err:
+                    print(f"Error getting addresses for wallet {wallet}:", wallet_err)
+                    wallet_addresses[wallet] = []
+            
+            return Response({
+                'wallets': wallet_addresses,
+                'addresses': all_addresses
+            })
     except Exception as e:
         print("RPC error in list_addresses():", e)
         return Response(
@@ -401,17 +496,33 @@ def transaction_details(request, txid):
 @api_view(['POST'])
 def send(request):
     """
-    Send Bitcoin to a specified address.
+    Send Bitcoin to a specified address from a specific wallet.
     """
     try:
+        wallet = request.data.get('wallet')
         address = request.data.get('address')
         amount = request.data.get('amount')
         comment = request.data.get('comment', '')
-        subtract_fee = request.data.get('subtract_fee', False)
+        
+        # Properly convert subtract_fee to boolean
+        subtract_fee_raw = request.data.get('subtract_fee', False)
+        if isinstance(subtract_fee_raw, (int, float)):
+            subtract_fee = bool(subtract_fee_raw)
+        elif isinstance(subtract_fee_raw, str):
+            subtract_fee = subtract_fee_raw.lower() in ('true', 'yes', 'y', '1')
+        else:
+            subtract_fee = bool(subtract_fee_raw)
+            
         conf_target = int(request.data.get('conf_target', 3))
         estimate_mode = request.data.get('estimate_mode', 'ECONOMICAL').upper()
         
         # Validate required parameters
+        if not wallet:
+            return Response(
+                {'error': 'Wallet name is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+            
         if not address:
             return Response(
                 {'error': 'Address is required'},
@@ -446,9 +557,9 @@ def send(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
             
-        # Send the transaction
+        # Send the transaction from the specified wallet
         txid = bitcoin_rpc.send_to_address(
-            address, amount, comment, "", 
+            wallet, address, amount, comment, "", 
             subtract_fee, conf_target, estimate_mode
         )
         
@@ -456,7 +567,8 @@ def send(request):
             'txid': txid,
             'message': 'Transaction sent successfully',
             'amount': amount,
-            'address': address
+            'address': address,
+            'wallet': wallet
         })
     except Exception as e:
         print("RPC error in send():", e)

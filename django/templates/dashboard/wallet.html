@@ -10,6 +10,13 @@
             <h2>Wallets</h2>
             <button class="btn btn-primary" onclick="openCreateWalletModal()">Create New Wallet</button>
         </div>
+        
+        <!-- Transaction Actions -->
+        <div class="action-buttons" id="walletActions" style="display: none;">
+            <button class="btn btn-success" onclick="openSendModal()">Send Bitcoin</button>
+            <button class="btn btn-info" onclick="openReceiveModal()">Receive Bitcoin</button>
+            <button class="btn btn-secondary" onclick="openMineModal()">Mine Blocks</button>
+        </div>
         <div class="loading" id="balanceLoading"></div>
         
         <!-- No wallet state -->
@@ -45,6 +52,118 @@
     </div>
 </div>
 
+<!-- Send Bitcoin Modal -->
+<div id="sendModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeSendModal()">&times;</span>
+        <h2>Send Bitcoin</h2>
+        <form id="sendForm">
+            <div class="form-group">
+                <label for="sendWalletSelector">From Wallet</label>
+                <select id="sendWalletSelector" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+                <label for="sendAddress">Recipient Address</label>
+                <input type="text" class="form-control" id="sendAddress" required placeholder="Bitcoin address">
+            </div>
+            <div class="form-group">
+                <label for="sendAmount">Amount (BTC)</label>
+                <input type="number" class="form-control" id="sendAmount" required step="0.00000001" min="0.00000001" placeholder="0.00000000">
+            </div>
+            <div class="form-group">
+                <label for="sendComment">Comment (optional)</label>
+                <input type="text" class="form-control" id="sendComment" placeholder="Payment description">
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="subtractFee" class="form-check-input">
+                <label for="subtractFee">Subtract Fee from Amount</label>
+                <small class="form-text text-muted">If checked, the fee will be deducted from the sent amount</small>
+            </div>
+            <div id="sendError" class="alert alert-error" style="display: none;"></div>
+            <div id="sendSuccess" class="alert alert-success" style="display: none;"></div>
+            <div id="sendLoading" class="loading centered" style="display: none;"></div>
+            <button type="submit" class="btn btn-primary">Send Transaction</button>
+        </form>
+    </div>
+</div>
+
+<!-- Receive Bitcoin Modal -->
+<div id="receiveModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeReceiveModal()">&times;</span>
+        <h2>Receive Bitcoin</h2>
+        <div id="receiveLoading" class="loading centered"></div>
+        <div id="receiveContent" style="display: none;">
+            <div class="form-group">
+                <label for="receiveWalletSelector">Select Wallet</label>
+                <select id="receiveWalletSelector" class="form-control" onchange="updateReceiveWallet()"></select>
+            </div>
+            <div class="current-address-section">
+                <h3>Your Bitcoin Address</h3>
+                <div class="address-display">
+                    <span id="currentAddress">Loading...</span>
+                    <button class="btn btn-sm" onclick="copyAddress()">Copy</button>
+                </div>
+                <div id="qrcode" class="qr-code"></div>
+            </div>
+            <div class="generate-section">
+                <h3>Generate New Address</h3>
+                <div class="form-group">
+                    <label for="addressLabel">Address Label (optional)</label>
+                    <input type="text" id="addressLabel" class="form-control" placeholder="e.g., Donation">
+                </div>
+                <div id="generateError" class="alert alert-error" style="display: none;"></div>
+                <div id="generateSuccess" class="alert alert-success" style="display: none;"></div>
+                <div id="generateLoading" class="loading centered" style="display: none;"></div>
+                <button class="btn btn-primary" onclick="createNewAddress()">Generate Address</button>
+            </div>
+        </div>
+        <div id="receiveError" class="alert alert-error" style="display: none;"></div>
+    </div>
+</div>
+
+<!-- Wallet Addresses Modal -->
+<div id="addressesModal" class="modal">
+    <div class="modal-content addresses-modal-content">
+        <span class="close" onclick="closeAddressesModal()">&times;</span>
+        <h2>Wallet Addresses - <span id="addressesWalletName"></span></h2>
+        <div class="loading" id="addressesLoading" style="display: none;"></div>
+        <div id="addressesError" class="error-message" style="display: none;">
+            <p>Unable to fetch wallet addresses. Please check if the node is running.</p>
+        </div>
+        <div id="addressesContent">
+            <div class="generate-section" style="margin-bottom: 20px;">
+                <h3>Generate New Address</h3>
+                <div class="form-group">
+                    <label for="walletAddressLabel">Address Label (optional)</label>
+                    <input type="text" id="walletAddressLabel" class="form-control" placeholder="e.g., Donation">
+                </div>
+                <div id="walletGenerateError" class="alert alert-error" style="display: none;"></div>
+                <div id="walletGenerateSuccess" class="alert alert-success" style="display: none;"></div>
+                <div id="walletGenerateLoading" class="loading centered" style="display: none;"></div>
+                <button class="btn btn-primary" onclick="generateAddressForWallet()">Generate Address</button>
+            </div>
+            <h3>Address List</h3>
+            <div class="utxo-table-container">
+                <table class="utxo-table">
+                    <thead>
+                        <tr>
+                            <th>Address</th>
+                            <th>Label</th>
+                            <th>Amount (BTC)</th>
+                            <th>Confirmations</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="addressesTableBody">
+                        <!-- Address rows will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Create Wallet Modal -->
 <div id="createWalletModal" class="modal">
     <div class="modal-content">
@@ -73,7 +192,7 @@
 
 <!-- Transaction History Modal -->
 <div id="txModal" class="modal">
-    <div class="modal-content utxo-modal-content">
+    <div class="modal-content transactions-modal-content">
         <span class="close" onclick="closeTxModal()">&times;</span>
         <h2>Transaction History - <span id="txWalletName"></span></h2>
         <div class="loading" id="txLoading" style="display: none;"></div>
@@ -121,9 +240,34 @@
     </div>
 </div>
 
+<!-- Mine Blocks Modal -->
+<div id="mineModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeMineModal()">&times;</span>
+        <h2>Mine Blocks</h2>
+        <p class="info-text">Mining blocks confirms your pending transactions. Use this in test environments to validate transactions faster.</p>
+        <form id="mineForm">
+            <div class="form-group">
+                <label for="mineWalletSelector">Mining Wallet</label>
+                <select id="mineWalletSelector" class="form-control" required></select>
+                <small class="form-text text-muted">The wallet that will receive the block rewards</small>
+            </div>
+            <div class="form-group">
+                <label for="mineBlocks">Number of Blocks</label>
+                <input type="number" class="form-control" id="mineBlocks" value="1" min="1" max="10">
+                <small class="form-text text-muted">How many blocks to mine (1-10)</small>
+            </div>
+            <div id="mineError" class="alert alert-error" style="display: none;"></div>
+            <div id="mineSuccess" class="alert alert-success" style="display: none;"></div>
+            <div id="mineLoading" class="loading centered" style="display: none;"></div>
+            <button type="submit" class="btn btn-primary">Mine Now</button>
+        </form>
+    </div>
+</div>
+
 <!-- Transaction Detail Modal -->
 <div id="txDetailModal" class="modal">
-    <div class="modal-content utxo-modal-content">
+    <div class="modal-content transactions-modal-content">
         <span class="close" onclick="closeTxDetailModal()">&times;</span>
         <h2>Transaction Details</h2>
         <div class="loading" id="txDetailLoading" style="display: none;"></div>
@@ -242,6 +386,7 @@ function fetchBalance() {
     const balanceContent = document.getElementById('balanceContent');
     const noWalletContent = document.getElementById('noWalletContent');
     const balanceError = document.getElementById('balanceError');
+    const walletActions = document.getElementById('walletActions');
     const totalBalanceAmount = document.getElementById('totalBalanceAmount');
     const walletListContainer = document.getElementById('walletListContainer');
     const individualWallets = document.getElementById('individualWallets');
@@ -273,6 +418,9 @@ function fetchBalance() {
             // Display total balance
             totalBalanceAmount.textContent = data.total_balance + ' BTC';
             
+            // Show wallet actions when we have data
+            walletActions.style.display = 'flex';
+            
             // Check if we have individual wallets
             if (data.wallets && data.wallets.length > 0) {
                 // Show individual wallets section
@@ -291,6 +439,7 @@ function fetchBalance() {
                         <div class="wallet-balance">${wallet.balance} BTC</div>
                         <button class="btn btn-secondary fund-wallet-btn" data-wallet="${wallet.name}">Fund</button>
                         <button class="btn btn-secondary view-utxos-btn" data-wallet="${wallet.name}">View UTXOs</button>
+                        <button class="btn btn-secondary view-addresses-btn" data-wallet="${wallet.name}">View Addresses</button>
                         <button class="btn btn-secondary view-txs-btn" data-wallet="${wallet.name}">Transactions</button>
                     `;
                     
@@ -337,6 +486,15 @@ function fetchBalance() {
                     fetchTransactions(walletName);
                 });
             });
+            
+            // Add event listeners for View Addresses buttons
+            document.querySelectorAll('.view-addresses-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const walletName = this.getAttribute('data-wallet');
+                    console.log('View Addresses button clicked for wallet:', walletName);
+                    viewAddresses(walletName);
+                });
+            });
         })
         .catch(error => {
             console.error('Error fetching balance:', error);
@@ -346,8 +504,12 @@ function fetchBalance() {
                 // Show the no wallet content
                 noWalletContent.style.display = 'block';
             } else {
-                // Show the error message
-                balanceError.style.display = 'block';
+                // Hide no wallet content
+                noWalletContent.style.display = 'none';
+                // Show balance content
+                balanceContent.style.display = 'block';
+                // Show wallet actions
+                walletActions.style.display = 'flex';
             }
         });
 }
@@ -364,6 +526,666 @@ let txPageSize = 10;
 let totalTransactions = [];
 let currentTxWallet = '';
 const ITEMS_PER_PAGE = 10;
+
+// Send Bitcoin Modal Functions
+function openSendModal() {
+    document.getElementById('sendModal').style.display = 'block';
+    // Populate the wallet selector
+    populateWalletSelectors();
+    // Reset form fields and messages
+    document.getElementById('sendForm').reset();
+    document.getElementById('sendError').style.display = 'none';
+    document.getElementById('sendSuccess').style.display = 'none';
+}
+
+function closeSendModal() {
+    document.getElementById('sendModal').style.display = 'none';
+}
+
+// Add event listener for send form submission
+document.getElementById('sendForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const walletSelector = document.getElementById('sendWalletSelector');
+    const selectedWallet = walletSelector.value;
+    const sendAddress = document.getElementById('sendAddress').value;
+    const sendAmount = parseFloat(document.getElementById('sendAmount').value);
+    const sendComment = document.getElementById('sendComment').value || '';
+    const subtractFee = document.getElementById('subtractFee').checked;
+    
+    const sendError = document.getElementById('sendError');
+    const sendSuccess = document.getElementById('sendSuccess');
+    const sendLoading = document.getElementById('sendLoading');
+    
+    // Hide previous messages and show loading
+    sendError.style.display = 'none';
+    sendSuccess.style.display = 'none';
+    sendLoading.style.display = 'block';
+    
+    if (!selectedWallet) {
+        sendLoading.style.display = 'none';
+        sendError.textContent = 'Please select a wallet to send from.';
+        sendError.style.display = 'block';
+        return;
+    }
+    
+    if (!sendAddress || isNaN(sendAmount) || sendAmount <= 0) {
+        sendLoading.style.display = 'none';
+        sendError.textContent = 'Please enter a valid address and amount.';
+        sendError.style.display = 'block';
+        return;
+    }
+    
+    // Get CSRF token
+    const csrftoken = getCookie('csrftoken');
+    
+    // Send the transaction
+    fetch('/api/wallet/send/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({
+            wallet: selectedWallet,
+            address: sendAddress,
+            amount: sendAmount,
+            comment: sendComment,
+            subtract_fee: subtractFee
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(data => {
+                throw new Error(data.error || 'Failed to send transaction');
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        sendLoading.style.display = 'none';
+        sendSuccess.innerHTML = `Transaction sent successfully! <br>TxID: <a href="#" onclick="viewTransactionDetails('${data.txid}', '${selectedWallet}')">${data.txid}</a>`;
+        sendSuccess.style.display = 'block';
+        
+        // Clear form fields
+        document.getElementById('sendAddress').value = '';
+        document.getElementById('sendAmount').value = '';
+        document.getElementById('sendComment').value = '';
+        document.getElementById('subtractFee').checked = false;
+        
+        // Refresh balance after a short delay
+        setTimeout(fetchBalance, 1000);
+    })
+    .catch(error => {
+        console.error('Error sending transaction:', error);
+        sendLoading.style.display = 'none';
+        sendError.textContent = error.message;
+        sendError.style.display = 'block';
+    });
+});
+
+// Mine Blocks Modal Functions
+function openMineModal() {
+    document.getElementById('mineModal').style.display = 'block';
+    // Populate the wallet selector
+    populateWalletSelectors();
+    // Reset form
+    document.getElementById('mineForm').reset();
+    document.getElementById('mineError').style.display = 'none';
+    document.getElementById('mineSuccess').style.display = 'none';
+}
+
+function closeMineModal() {
+    document.getElementById('mineModal').style.display = 'none';
+}
+
+// Add event listener for mining form
+document.addEventListener('DOMContentLoaded', function() {
+    const mineForm = document.getElementById('mineForm');
+    if (mineForm) {
+        mineForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const walletSelector = document.getElementById('mineWalletSelector');
+            const selectedWallet = walletSelector.value;
+            const numBlocks = parseInt(document.getElementById('mineBlocks').value) || 1;
+            
+            const mineError = document.getElementById('mineError');
+            const mineSuccess = document.getElementById('mineSuccess');
+            const mineLoading = document.getElementById('mineLoading');
+            
+            // Hide previous messages and show loading
+            mineError.style.display = 'none';
+            mineSuccess.style.display = 'none';
+            mineLoading.style.display = 'block';
+            
+            if (!selectedWallet) {
+                mineLoading.style.display = 'none';
+                mineError.textContent = 'Please select a wallet for mining.';
+                mineError.style.display = 'block';
+                return;
+            }
+            
+            // Get CSRF token
+            const csrftoken = getCookie('csrftoken');
+            
+            // Send mining request
+            fetch('/api/wallet/mine/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({
+                    wallet: selectedWallet,
+                    blocks: numBlocks
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || 'Failed to mine blocks');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                mineLoading.style.display = 'none';
+                mineSuccess.innerHTML = `<strong>Success!</strong> Mined ${data.blocks} new block(s).<br>Your transactions should now be confirmed.`;
+                mineSuccess.style.display = 'block';
+                
+                // Refresh balance after a short delay
+                setTimeout(fetchBalance, 1000);
+            })
+            .catch(error => {
+                console.error('Error mining blocks:', error);
+                mineLoading.style.display = 'none';
+                mineError.textContent = error.message;
+                mineError.style.display = 'block';
+            });
+        });
+    }
+});
+
+// Receive Bitcoin Modal Functions
+function openReceiveModal() {
+    document.getElementById('receiveModal').style.display = 'block';
+    // Populate the wallet selector
+    populateWalletSelectors();
+    // Fetch addresses for the selected wallet
+    const walletSelector = document.getElementById('receiveWalletSelector');
+    if (walletSelector && walletSelector.value) {
+        fetchAddresses(walletSelector.value);
+    } else {
+        fetchAddresses();
+    }
+}
+
+function closeReceiveModal() {
+    document.getElementById('receiveModal').style.display = 'none';
+}
+
+function populateWalletSelectors() {
+    // Get all available wallets
+    const walletElements = document.querySelectorAll('.wallet-item');
+    
+    // Get wallet selectors
+    const receiveWalletSelector = document.getElementById('receiveWalletSelector');
+    const sendWalletSelector = document.getElementById('sendWalletSelector');
+    const mineWalletSelector = document.getElementById('mineWalletSelector');
+    
+    // Clear existing options
+    if (receiveWalletSelector) receiveWalletSelector.innerHTML = '';
+    if (sendWalletSelector) sendWalletSelector.innerHTML = '';
+    if (mineWalletSelector) mineWalletSelector.innerHTML = '';
+    
+    // Add options for each wallet
+    walletElements.forEach(wallet => {
+        const walletName = wallet.querySelector('.wallet-name').textContent.trim();
+        
+        // Add to receive selector
+        if (receiveWalletSelector) {
+            const option = document.createElement('option');
+            option.value = walletName;
+            option.textContent = walletName;
+            receiveWalletSelector.appendChild(option);
+        }
+        
+        // Add to send selector
+        if (sendWalletSelector) {
+            const option = document.createElement('option');
+            option.value = walletName;
+            option.textContent = walletName;
+            sendWalletSelector.appendChild(option);
+        }
+        
+        // Add to mine selector
+        if (mineWalletSelector) {
+            const option = document.createElement('option');
+            option.value = walletName;
+            option.textContent = walletName;
+            mineWalletSelector.appendChild(option);
+        }
+    });
+}
+
+function updateReceiveWallet() {
+    // Get the selected wallet
+    const walletSelector = document.getElementById('receiveWalletSelector');
+    const selectedWallet = walletSelector.value;
+    
+    // Fetch addresses for this wallet
+    fetchAddresses(selectedWallet);
+}
+
+function fetchAddresses(walletName) {
+    const receiveLoading = document.getElementById('receiveLoading');
+    const receiveContent = document.getElementById('receiveContent');
+    const receiveError = document.getElementById('receiveError');
+    const currentAddress = document.getElementById('currentAddress');
+    
+    // Show loading and hide content
+    receiveLoading.style.display = 'block';
+    receiveContent.style.display = 'none';
+    receiveError.style.display = 'none';
+    
+    if (!walletName) {
+        // If no wallet specified, get from selector
+        const walletSelector = document.getElementById('receiveWalletSelector');
+        if (walletSelector && walletSelector.value) {
+            walletName = walletSelector.value;
+        } else {
+            // Get the first wallet name as fallback
+            const walletElements = document.querySelectorAll('.wallet-item .wallet-name');
+            if (walletElements.length > 0) {
+                walletName = walletElements[0].textContent.trim();
+            }
+        }
+    }
+    
+    if (!walletName) {
+        receiveLoading.style.display = 'none';
+        receiveError.textContent = 'No wallet available. Please create a wallet first.';
+        receiveError.style.display = 'block';
+        return;
+    }
+    
+    // Fetch addresses for this wallet
+    fetch(`/api/wallet/addresses/?wallet=${encodeURIComponent(walletName)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to fetch addresses');
+            }
+            return response.json();
+        })
+        .then(data => {
+            receiveLoading.style.display = 'none';
+            receiveContent.style.display = 'block';
+            
+            // Display the first address (or show message if none)
+            if (data.addresses && data.addresses.length > 0) {
+                currentAddress.textContent = data.addresses[0].address;
+                // Generate QR code
+                document.getElementById('qrcode').innerHTML = '';  // Clear previous QR code
+                new QRCode(document.getElementById('qrcode'), {
+                    text: data.addresses[0].address,
+                    width: 128,
+                    height: 128
+                });
+            } else {
+                // No addresses, show placeholder
+                currentAddress.textContent = 'No addresses found. Generate a new one.';
+                document.getElementById('qrcode').innerHTML = '';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching addresses:', error);
+            receiveLoading.style.display = 'none';
+            receiveError.textContent = error.message;
+            receiveError.style.display = 'block';
+        });
+}
+
+function createNewAddress() {
+    const label = document.getElementById('addressLabel').value || '';
+    const generateLoading = document.getElementById('generateLoading');
+    const generateError = document.getElementById('generateError');
+    const generateSuccess = document.getElementById('generateSuccess');
+    
+    // Show loading and hide messages
+    generateLoading.style.display = 'block';
+    generateError.style.display = 'none';
+    generateSuccess.style.display = 'none';
+    
+    // Get the wallet from the selector
+    const walletSelector = document.getElementById('receiveWalletSelector');
+    let walletName = walletSelector.value;
+    
+    if (!walletName) {
+        generateLoading.style.display = 'none';
+        generateError.textContent = 'No wallet selected. Please select a wallet first.';
+        generateError.style.display = 'block';
+        return;
+    }
+    
+    // Get CSRF token
+    const csrftoken = getCookie('csrftoken');
+    
+    // Make API request
+    fetch('/api/wallet/addresses/new/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({
+            wallet: walletName,
+            label: label
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        generateLoading.style.display = 'none';
+        generateSuccess.textContent = 'New address generated successfully!';
+        generateSuccess.style.display = 'block';
+        
+        // Update the current address display
+        document.getElementById('currentAddress').textContent = data.address;
+        
+        // Clear the label input
+        document.getElementById('addressLabel').value = '';
+        
+        // Update QR code
+        document.getElementById('qrcode').innerHTML = ''; // Clear previous QR code
+        new QRCode(document.getElementById('qrcode'), {
+            text: data.address,
+            width: 128,
+            height: 128
+        });
+        
+        // Hide success message after 3 seconds
+        setTimeout(() => {
+            generateSuccess.style.display = 'none';
+        }, 3000);
+    })
+    .catch(error => {
+        console.error('Error generating address:', error);
+        generateLoading.style.display = 'none';
+        generateError.textContent = `Error: ${error.message}`;
+        generateError.style.display = 'block';
+    });
+}
+
+function viewAddresses(walletName) {
+    const addressesModal = document.getElementById('addressesModal');
+    const addressesWalletName = document.getElementById('addressesWalletName');
+    const addressesLoading = document.getElementById('addressesLoading');
+    const addressesContent = document.getElementById('addressesContent');
+    const addressesError = document.getElementById('addressesError');
+    
+    // Set wallet name in modal title
+    addressesWalletName.textContent = walletName;
+    
+    // Show modal and loading state
+    addressesModal.style.display = 'block';
+    addressesLoading.style.display = 'block';
+    addressesContent.style.display = 'none';
+    addressesError.style.display = 'none';
+    
+    // Fetch addresses for this wallet
+    fetch(`/api/wallet/addresses/?wallet=${encodeURIComponent(walletName)}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to fetch addresses');
+            }
+            return response.json();
+        })
+        .then(data => {
+            addressesLoading.style.display = 'none';
+            addressesContent.style.display = 'block';
+            
+            const addressesTableBody = document.getElementById('addressesTableBody');
+            addressesTableBody.innerHTML = '';
+            
+            if (data.addresses && data.addresses.length > 0) {
+                // Sort addresses by amount (descending)
+                const sortedAddresses = data.addresses.sort((a, b) => b.amount - a.amount);
+                
+                // Display addresses in table
+                sortedAddresses.forEach(addressInfo => {
+                    const row = document.createElement('tr');
+                    
+                    // Address column with copy button
+                    const addressCell = document.createElement('td');
+                    addressCell.className = 'address-cell';
+                    const addressDisplay = document.createElement('div');
+                    addressDisplay.className = 'address-display';
+                    const addressSpan = document.createElement('span');
+                    addressSpan.className = 'address-text';
+                    addressSpan.textContent = addressInfo.address;
+                    const copyBtn = document.createElement('button');
+                    copyBtn.className = 'btn btn-sm';
+                    copyBtn.textContent = 'Copy';
+                    copyBtn.onclick = function() { copyToClipboard(addressInfo.address); };
+                    addressDisplay.appendChild(addressSpan);
+                    addressDisplay.appendChild(copyBtn);
+                    addressCell.appendChild(addressDisplay);
+                    
+                    // Create other cells
+                    const labelCell = document.createElement('td');
+                    labelCell.textContent = addressInfo.label || '-';
+                    
+                    const amountCell = document.createElement('td');
+                    amountCell.textContent = addressInfo.amount.toFixed(8);
+                    
+                    const confirmationsCell = document.createElement('td');
+                    confirmationsCell.textContent = addressInfo.confirmations;
+                    
+                    const actionsCell = document.createElement('td');
+                    const qrBtn = document.createElement('button');
+                    qrBtn.className = 'btn btn-sm btn-info';
+                    qrBtn.textContent = 'QR';
+                    qrBtn.onclick = function() { showAddressQR(addressInfo.address); };
+                    actionsCell.appendChild(qrBtn);
+                    
+                    // Add cells to row
+                    row.appendChild(addressCell);
+                    row.appendChild(labelCell);
+                    row.appendChild(amountCell);
+                    row.appendChild(confirmationsCell);
+                    row.appendChild(actionsCell);
+                    
+                    // Add row to table
+                    addressesTableBody.appendChild(row);
+                });
+            } else {
+                const row = document.createElement('tr');
+                const emptyCell = document.createElement('td');
+                emptyCell.colSpan = 5;
+                emptyCell.className = 'empty-table-message';
+                emptyCell.textContent = 'No addresses found for this wallet.';
+                row.appendChild(emptyCell);
+                addressesTableBody.appendChild(row);
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching wallet addresses:', error);
+            addressesLoading.style.display = 'none';
+            addressesError.style.display = 'block';
+        });
+}
+
+function generateAddressForWallet() {
+    const currentWalletName = document.getElementById('addressesWalletName').textContent;
+    const label = document.getElementById('walletAddressLabel').value || '';
+    const generateLoading = document.getElementById('walletGenerateLoading');
+    const generateError = document.getElementById('walletGenerateError');
+    const generateSuccess = document.getElementById('walletGenerateSuccess');
+    
+    // Show loading and hide messages
+    generateLoading.style.display = 'block';
+    generateError.style.display = 'none';
+    generateSuccess.style.display = 'none';
+    
+    if (!currentWalletName) {
+        generateLoading.style.display = 'none';
+        generateError.textContent = 'No wallet selected.';
+        generateError.style.display = 'block';
+        return;
+    }
+    
+    // Get CSRF token
+    const csrftoken = getCookie('csrftoken');
+    
+    // Make API request
+    fetch('/api/wallet/addresses/new/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({
+            wallet: currentWalletName,
+            label: label
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        generateLoading.style.display = 'none';
+        generateSuccess.textContent = 'New address generated!';
+        generateSuccess.style.display = 'block';
+        
+        // Clear the label input
+        document.getElementById('walletAddressLabel').value = '';
+        
+        // Refresh the addresses list
+        viewAddresses(currentWalletName);
+        
+        // Hide success message after 3 seconds
+        setTimeout(() => {
+            generateSuccess.style.display = 'none';
+        }, 3000);
+    })
+    .catch(error => {
+        console.error('Error generating address:', error);
+        generateLoading.style.display = 'none';
+        generateError.textContent = `Error: ${error.message}`;
+        generateError.style.display = 'block';
+    });
+}
+
+function closeAddressesModal() {
+    document.getElementById('addressesModal').style.display = 'none';
+}
+
+function copyToClipboard(text) {
+    const tempInput = document.createElement('input');
+    tempInput.value = text;
+    document.body.appendChild(tempInput);
+    tempInput.select();
+    document.execCommand('copy');
+    document.body.removeChild(tempInput);
+    
+    // Display a temporary toast notification
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = 'Copied to clipboard!';
+    document.body.appendChild(toast);
+    
+    // Animate and remove the toast
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => {
+            document.body.removeChild(toast);
+        }, 300);
+    }, 1500);
+}
+
+function showAddressQR(address) {
+    // Create modal for displaying QR code
+    const qrModal = document.createElement('div');
+    qrModal.className = 'modal';
+    qrModal.style.display = 'block';
+    
+    const qrModalContent = document.createElement('div');
+    qrModalContent.className = 'modal-content';
+    
+    const closeBtn = document.createElement('span');
+    closeBtn.className = 'close';
+    closeBtn.innerHTML = '&times;';
+    closeBtn.onclick = function() { document.body.removeChild(qrModal); };
+    
+    const title = document.createElement('h2');
+    title.textContent = 'Address QR Code';
+    
+    const addressText = document.createElement('div');
+    addressText.className = 'address-display address-qr-text';
+    addressText.textContent = address;
+    
+    const qrContainer = document.createElement('div');
+    qrContainer.className = 'qr-code qr-large';
+    
+    qrModalContent.appendChild(closeBtn);
+    qrModalContent.appendChild(title);
+    qrModalContent.appendChild(addressText);
+    qrModalContent.appendChild(qrContainer);
+    qrModal.appendChild(qrModalContent);
+    document.body.appendChild(qrModal);
+    
+    // Generate QR code
+    new QRCode(qrContainer, {
+        text: address,
+        width: 200,
+        height: 200
+    });
+}
+
+function copyAddress() {
+    const addressText = document.getElementById('currentAddress').textContent;
+    navigator.clipboard.writeText(addressText)
+        .then(() => {
+            // Show a brief notification
+            const addressDisplay = document.querySelector('.address-display');
+            const notification = document.createElement('div');
+            notification.className = 'copy-notification';
+            notification.textContent = 'Copied!';
+            addressDisplay.appendChild(notification);
+            
+            // Remove notification after 2 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 2000);
+        })
+        .catch(err => {
+            console.error('Failed to copy address:', err);
+        });
+}
+
+// Utility function to get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
 
 // Fetch UTXOs for a specific wallet
 function fetchUtxos(walletName) {
@@ -867,6 +1689,57 @@ function getCookie(name) {
 
 {% block additional_styles %}
 <style>
+    /* Toast notification */
+    .toast {
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 10px 20px;
+        border-radius: 4px;
+        z-index: 9999;
+        opacity: 1;
+        transition: opacity 0.3s;
+    }
+    
+    /* Address display enhancements */
+    .address-cell {
+        max-width: 300px;
+    }
+    
+    .address-display {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .address-text {
+        font-family: monospace;
+        word-break: break-all;
+        display: inline-block;
+    }
+    
+    .address-qr-text {
+        text-align: center;
+        margin-bottom: 15px;
+        word-break: break-all;
+        font-family: monospace;
+    }
+    
+    .qr-large {
+        width: 200px;
+        height: 200px;
+        margin: 0 auto;
+    }
+    
+    .empty-table-message {
+        text-align: center;
+        padding: 20px;
+        color: #666;
+    }
+    
     /* Make wallet tab full width */
     .wallet-container.full-width, .balance-card.full-width {
         width: 100% !important;
@@ -892,7 +1765,7 @@ function getCookie(name) {
         color: #333;
     }
     /* UTXO Styles */
-    /* Make UTXO modal fullscreen */
+    /* UTXO modal styling - updated for better usability */
     #utxoModal {
         display: none;
         position: fixed;
@@ -906,19 +1779,19 @@ function getCookie(name) {
     }
     
     .utxo-modal-content {
-        width: 100%;
-        height: 100%;
-        max-width: 100%;
-        max-height: 100%;
-        overflow-y: auto;
-        overflow-x: auto;
-        padding: 30px;
-        border-radius: 0;
+        width: 90% !important;
+        max-width: 1200px !important;
+        height: 90% !important;
+        max-height: 800px !important;
+        margin: 5% auto !important;
+        padding: 25px !important;
+        overflow-y: auto !important;
+        border-radius: 8px;
         box-sizing: border-box;
-        margin: 0;
         background-color: #fff;
         display: flex;
         flex-direction: column;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
     }
     
     /* Make the UTXO table responsive and larger */
@@ -963,6 +1836,62 @@ function getCookie(name) {
     .conf-col { min-width: 150px; text-align: center; }
     .txid-col { min-width: 300px; text-align: left; }
     .vout-col { min-width: 100px; text-align: center; }
+    
+    /* Addresses modal styling */
+    .addresses-modal-content {
+        width: 90% !important;
+        max-width: 1200px !important;
+        height: 90% !important;
+        max-height: 800px !important;
+        margin: 5% auto !important;
+        padding: 25px !important;
+        overflow-y: auto !important;
+    }
+    
+    /* Transactions modal styling */
+    .transactions-modal-content {
+        width: 90% !important;
+        max-width: 1200px !important;
+        height: 90% !important;
+        max-height: 800px !important;
+        margin: 5% auto !important;
+        padding: 25px !important;
+        overflow-y: auto !important;
+    }
+    
+    /* Add some improved styling for transaction rows */
+    .tx-table tr:hover {
+        background-color: #f5f9ff;
+    }
+    
+    .tx-table td {
+        padding: 12px !important;
+        font-size: 14px;
+    }
+    
+    /* Improve pagination controls */
+    .pagination-controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 20px;
+        padding: 15px 0;
+        border-top: 1px solid #eee;
+    }
+    
+    .pagination-buttons button {
+        padding: 8px 15px;
+        margin: 0 5px;
+        border-radius: 4px;
+        background-color: #f0f0f0;
+        border: 1px solid #ddd;
+        cursor: pointer;
+    }
+    
+    .pagination-buttons button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
     
     /* All header cells */
     .utxo-table th {
@@ -1066,23 +1995,6 @@ function getCookie(name) {
     .negative-amount {
         color: #d9534f;
     }
-    
-    .positive-amount {
-        color: #5cb85c;
-    }
-    
-    /* Transaction detail styles */
-    .tx-detail-summary {
-        display: flex;
-        flex-wrap: wrap;
-        margin-bottom: 20px;
-        border-bottom: 1px solid #ddd;
-        padding-bottom: 15px;
-    }
-    
-    .tx-detail-item {
-        width: 33.33%;
-        padding: 8px 15px;
         margin-bottom: 10px;
     }
     
@@ -1134,6 +2046,57 @@ function getCookie(name) {
         margin-top: 20px;
         padding: 10px 0;
         border-top: 1px solid #ddd;
+    }
+    
+    /* Wallet action buttons */
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+        margin: 15px 0;
+        justify-content: center;
+    }
+    
+    /* QR code container */
+    .qr-code {
+        margin: 20px auto;
+        text-align: center;
+        max-width: 150px;
+    }
+    
+    /* Address display */
+    .address-display {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px;
+        background-color: #f5f5f5;
+        border-radius: 5px;
+        margin: 10px 0;
+        word-break: break-all;
+    }
+    
+    /* Copy notification */
+    .copy-notification {
+        position: absolute;
+        top: -25px;
+        right: 10px;
+        background-color: #333;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 3px;
+        font-size: 12px;
+        animation: fadeOut 2s forwards;
+    }
+    
+    @keyframes fadeOut {
+        0% { opacity: 1; }
+        70% { opacity: 1; }
+        100% { opacity: 0; }
+    }
+    
+    .current-address-section, .generate-section {
+        margin-bottom: 20px;
     }
     
     .pagination-info {

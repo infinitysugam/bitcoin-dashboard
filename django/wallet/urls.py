@@ -7,7 +7,7 @@ from .views import (
     # Transaction-related views
     generate_address, list_addresses, transactions, transaction_details, send,
     # Wallet management
-    create_wallet, fund_wallet
+    create_wallet, fund_wallet, mine_blocks
 )
 
 urlpatterns = [
@@ -21,6 +21,7 @@ urlpatterns = [
     # Wallet management endpoints
     path('wallet/fund/', fund_wallet, name='wallet-fund'),
     path('wallet/create/', create_wallet, name='wallet-create'),
+    path('wallet/mine/', mine_blocks, name='wallet-mine'),
     
     # Transaction management endpoints
     path('wallet/addresses/', list_addresses, name='wallet-addresses'),

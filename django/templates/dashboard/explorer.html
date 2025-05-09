@@ -19,6 +19,18 @@
     <!-- Block Chain Visualization -->
     <div class="card visualization-card">
         <h2>Blockchain Visualization</h2>
+        <div class="block-visualization-controls">
+            <label for="blockCountSelect">Show last</label>
+            <select id="blockCountSelect" class="block-count-select">
+                <option value="10">10 blocks</option>
+                <option value="20">20 blocks</option>
+                <option value="50">50 blocks</option>
+                <option value="100">100 blocks</option>
+                <option value="250">250 blocks</option>
+                <option value="500">500 blocks</option>
+                <option value="1000">1000 blocks</option>
+            </select>
+        </div>
         <div class="blockchain-container" id="blockchainVisualization">
             <div class="blockchain-loading">Loading latest blocks...</div>
         </div>
@@ -665,11 +677,22 @@ function displayBlock(block) {
     document.getElementById('blockContent').style.display = 'block';
 }
 
+// Attach event listener for block count selector and load visualization on page load
+window.addEventListener('DOMContentLoaded', function() {
+    const blockCountSelect = document.getElementById('blockCountSelect');
+    if (blockCountSelect) {
+        blockCountSelect.addEventListener('change', loadBlockchainVisualization);
+    }
+    loadBlockchainVisualization();
+});
+
 function loadBlockchainVisualization() {
     const container = document.getElementById('blockchainVisualization');
+    const blockCountSelect = document.getElementById('blockCountSelect');
+    const count = blockCountSelect ? blockCountSelect.value : 10;
     
     // Fetch the latest blocks
-    fetch('/api/explorer/blocks/?count=10')
+    fetch(`/api/explorer/blocks/?count=${count}`)
         .then(response => {
             if (!response.ok) {
                 throw new Error(`HTTP error! Status: ${response.status}`);
