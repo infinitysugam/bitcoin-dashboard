@@ -88,6 +88,51 @@ def utxos(request):
 
 # Explorer views
 @api_view(['GET'])
+def list_blocks(request):
+    """
+    Returns a list of recent blocks for the block explorer visualization.
+    """
+    try:
+        # Get count parameter, default to 10 blocks
+        count = min(int(request.query_params.get('count', 10)), 50)
+        
+        # Get the current block count
+        block_count = bitcoin_rpc.get_block_count()
+        
+        # Get the blocks
+        blocks = []
+        for height in range(block_count, max(block_count - count, 0), -1):
+            try:
+                # Get block hash
+                block_hash = bitcoin_rpc.get_block_hash(height)
+                
+                # Get block details
+                block = bitcoin_rpc.get_block(block_hash)
+                
+                # Only include essential fields for the visualization
+                blocks.append({
+                    'hash': block['hash'],
+                    'height': block['height'],
+                    'time': block['time'],
+                    'tx': block['tx'],  # Just the transaction IDs
+                    'size': block['size'],
+                })
+            except Exception as e:
+                print(f"Error fetching block at height {height}:", e)
+                continue
+        
+        return Response({
+            'current_height': block_count,
+            'blocks': blocks
+        })
+    except Exception as e:
+        print("RPC error in list_blocks():", e)
+        return Response(
+            {'error': 'Failed to retrieve blocks', 'details': str(e)},
+            status=status.HTTP_502_BAD_GATEWAY
+        )
+
+@api_view(['GET'])
 def block_info(request, block_hash_or_height):
     """
     Returns detailed information about a specific block.

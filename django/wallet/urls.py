@@ -2,7 +2,7 @@
 from django.urls import path
 from .views import (
     health, balance, utxos,
-    block_info, transaction_info,
+    block_info, transaction_info, list_blocks,
     mempool_info, mempool_fees,
     # Transaction-related views
     generate_address, list_addresses, transactions, transaction_details, send,
@@ -30,6 +30,7 @@ urlpatterns = [
     path('wallet/send/', send, name='wallet-send'),
     
     # Explorer endpoints
+    path('explorer/blocks/', list_blocks, name='list-blocks'),
     path('explorer/block/<str:block_hash_or_height>/', block_info, name='block-info'),
     path('explorer/tx/<str:txid>/', transaction_info, name='transaction-info'),
     

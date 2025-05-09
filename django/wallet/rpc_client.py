@@ -30,6 +30,14 @@ class BitcoinRPC:
 
     def get_block_count(self):
         return self.client.getblockcount()
+        
+    def get_block_hash(self, height):
+        """Get the block hash for a given height"""
+        return self.client.getblockhash(height)
+        
+    def get_block(self, block_hash, verbosity=1):
+        """Get block data by hash with given verbosity"""
+        return self.client.getblock(block_hash, verbosity)
 
 
     def get_network_info(self):

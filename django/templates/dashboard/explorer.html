@@ -16,6 +16,18 @@
         </div>
     </div>
     
+    <!-- Block Chain Visualization -->
+    <div class="card visualization-card">
+        <h2>Blockchain Visualization</h2>
+        <div class="blockchain-container" id="blockchainVisualization">
+            <div class="blockchain-loading">Loading latest blocks...</div>
+        </div>
+        <div class="blockchain-legend">
+            <div class="legend-item"><span class="block-marker confirmed"></span> Confirmed</div>
+            <div class="legend-item"><span class="block-marker pending"></span> Pending</div>
+        </div>
+    </div>
+    
     <div id="resultContainer" style="display: none;">
         <!-- Block result -->
         <div id="blockResult" class="card result-card" style="display: none;">
@@ -115,21 +127,36 @@
                     </div>
                     <div class="info-item">
                         <span class="info-label">Confirmations</span>
-                        <span class="info-value" id="txConfirmations"></span>
+                        <div class="confirmation-indicator">
+                            <span class="info-value" id="txConfirmations"></span>
+                            <div class="confirmation-meter">
+                                <div class="confirmation-progress" id="txConfirmationProgress"></div>
+                            </div>
+                            <span class="confirmation-status" id="txConfirmationStatus">Pending</span>
+                        </div>
                     </div>
                 </div>
                 
                 <div class="tx-io-container">
                     <div class="tx-inputs">
                         <h3>Inputs</h3>
-                        <div id="txInputs">
+                        <div class="tx-total">Total Input: <span id="txTotalInput">0.00000000</span> BTC</div>
+                        <div id="txInputs" class="tx-list">
                             <!-- Inputs will be inserted here by JavaScript -->
                         </div>
                     </div>
-                    <div class="tx-arrow">→</div>
+                    <div class="tx-flow-container">
+                        <div class="tx-flow-arrow">
+                            <i class="arrow right"></i>
+                        </div>
+                        <div class="tx-flow-details">
+                            <div class="tx-flow-fee">Fee: <span id="txFee">0.00000000</span> BTC</div>
+                        </div>
+                    </div>
                     <div class="tx-outputs">
                         <h3>Outputs</h3>
-                        <div id="txOutputs">
+                        <div class="tx-total">Total Output: <span id="txTotalOutput">0.00000000</span> BTC</div>
+                        <div id="txOutputs" class="tx-list">
                             <!-- Outputs will be inserted here by JavaScript -->
                         </div>
                     </div>
@@ -235,6 +262,226 @@
 
 .tx-inputs, .tx-outputs {
     flex: 1;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    padding: 1rem;
+    background-color: #f9f9f9;
+}
+
+.tx-list {
+    margin-top: 1rem;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.tx-list-item {
+    padding: 0.8rem;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+}
+
+.tx-list-item:last-child {
+    border-bottom: none;
+}
+
+.tx-total {
+    font-weight: bold;
+    margin-top: 0.5rem;
+    color: #666;
+}
+
+.tx-flow-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0 1rem;
+}
+
+.tx-flow-arrow {
+    display: flex;
+    justify-content: center;
+    margin: 1rem 0;
+}
+
+.arrow {
+    border: solid #f7931a;
+    border-width: 0 4px 4px 0;
+    display: inline-block;
+    padding: 6px;
+}
+
+.right {
+    transform: rotate(-45deg);
+    -webkit-transform: rotate(-45deg);
+}
+
+.tx-flow-details {
+    text-align: center;
+    padding: 0.5rem;
+    background-color: #f0f0f0;
+    border-radius: 4px;
+    min-width: 120px;
+}
+
+.tx-flow-fee {
+    color: #d9534f;
+    font-weight: bold;
+}
+
+.confirmation-indicator {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.confirmation-meter {
+    height: 8px;
+    background-color: #eee;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 0.3rem;
+}
+
+.confirmation-progress {
+    height: 100%;
+    background-color: #5cb85c;
+    width: 0%; /* Updated by JS */
+    transition: width 0.3s ease-in-out;
+}
+
+.confirmation-status {
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.confirmation-status.confirmed {
+    color: #5cb85c;
+}
+
+.confirmation-status.pending {
+    color: #f0ad4e;
+}
+
+/* Blockchain visualization styles */
+.visualization-card {
+    margin-bottom: 2rem;
+    overflow: hidden;
+}
+
+.blockchain-container {
+    display: flex;
+    overflow-x: auto;
+    padding: 1.5rem 0;
+    min-height: 150px;
+    align-items: center;
+}
+
+.blockchain-loading {
+    text-align: center;
+    width: 100%;
+    color: #666;
+}
+
+.block-item {
+    min-width: 100px;
+    height: 100px;
+    background-color: #fff;
+    border: 2px solid #f7931a;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-right: 30px;
+    position: relative;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.block-item:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.block-item::after {
+    content: '';
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    border-top: 2px solid #aaa;
+    border-right: 2px solid #aaa;
+    transform: translateY(-50%) rotate(45deg);
+}
+
+.block-item:last-child::after {
+    display: none;
+}
+
+.block-height {
+    font-weight: bold;
+    font-size: 1.2rem;
+    color: #333;
+}
+
+.block-hash {
+    font-size: 0.65rem;
+    color: #666;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 80px;
+    margin-top: 0.3rem;
+}
+
+.block-time {
+    font-size: 0.7rem;
+    color: #888;
+    margin-top: 0.2rem;
+}
+
+.block-tx-count {
+    font-size: 0.8rem;
+    background-color: #f7931a;
+    color: white;
+    border-radius: 12px;
+    padding: 0.1rem 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.blockchain-legend {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin-top: 1rem;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.block-marker {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 0.5rem;
+}
+
+.block-marker.confirmed {
+    background-color: #5cb85c;
+}
+
+.block-marker.pending {
+    background-color: #f0ad4e;
 }
 
 .tx-arrow {
@@ -290,6 +537,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('searchInput').value = query;
         search();
     }
+    
+    // Load blockchain visualization
+    loadBlockchainVisualization();
 });
 
 function search() {
@@ -415,79 +665,187 @@ function displayBlock(block) {
     document.getElementById('blockContent').style.display = 'block';
 }
 
+function loadBlockchainVisualization() {
+    const container = document.getElementById('blockchainVisualization');
+    
+    // Fetch the latest blocks
+    fetch('/api/explorer/blocks/?count=10')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Clear loading message
+            container.innerHTML = '';
+            
+            // Create block visualization
+            if (data && data.blocks && data.blocks.length > 0) {
+                // Reverse array to show newest blocks on the left
+                const blocks = data.blocks.reverse();
+                
+                blocks.forEach(block => {
+                    // Create block element
+                    const blockEl = document.createElement('div');
+                    blockEl.className = 'block-item';
+                    blockEl.setAttribute('data-hash', block.hash);
+                    blockEl.setAttribute('data-height', block.height);
+                    
+                    // Format time
+                    const date = new Date(block.time * 1000);
+                    const timeAgo = getTimeAgo(date);
+                    
+                    // Block content
+                    blockEl.innerHTML = `
+                        <div class="block-height">${block.height}</div>
+                        <div class="block-hash">${block.hash.substring(0, 10)}...</div>
+                        <div class="block-time">${timeAgo}</div>
+                        <div class="block-tx-count">${block.tx.length} txs</div>
+                    `;
+                    
+                    // Add click handler to search for this block
+                    blockEl.addEventListener('click', function() {
+                        document.getElementById('searchInput').value = block.hash;
+                        search();
+                    });
+                    
+                    container.appendChild(blockEl);
+                });
+            } else {
+                container.innerHTML = '<div class="error-message">No blocks found</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching blocks:', error);
+            container.innerHTML = `<div class="error-message">Error loading blocks: ${error.message}</div>`;
+        });
+}
+
+function getTimeAgo(date) {
+    const now = new Date();
+    const seconds = Math.floor((now - date) / 1000);
+    
+    if (seconds < 60) return `${seconds}s ago`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+}
+
 function displayTransaction(tx) {
     // Set transaction details
     document.getElementById('txId').textContent = tx.txid;
     
     const txBlockEl = document.getElementById('txBlock');
     if (tx.blockhash) {
-        txBlockEl.innerHTML = `<a href="?q=${tx.blockhash}" class="tx-link">${tx.blockhash.substring(0, 10)}...</a>`;
+        txBlockEl.innerHTML = `<a href="?q=${tx.blockhash}">${tx.blockhash.substring(0, 16)}...</a>`;
     } else {
-        txBlockEl.textContent = 'Pending (Mempool)';
+        txBlockEl.textContent = 'Unconfirmed';
     }
     
-    document.getElementById('txTime').textContent = tx.time ? formatDate(tx.time) : 'Pending';
-    document.getElementById('txSize').textContent = formatSize(tx.size);
-    document.getElementById('txWeight').textContent = formatSize(tx.weight || tx.size);
-    document.getElementById('txVersion').textContent = tx.version;
-    document.getElementById('txConfirmations').textContent = tx.confirmations || 0;
+    // Format date/time
+    let txTimeText = 'Pending';
+    if (tx.time) {
+        const date = new Date(tx.time * 1000);
+        txTimeText = date.toLocaleString();
+    }
+    document.getElementById('txTime').textContent = txTimeText;
     
-    // Display inputs
-    const inputsEl = document.getElementById('txInputs');
-    inputsEl.innerHTML = '';
+    // Set other transaction details
+    document.getElementById('txSize').textContent = tx.size ? `${tx.size} bytes` : 'Unknown';
+    document.getElementById('txWeight').textContent = tx.weight ? `${tx.weight} wu` : 'Unknown';
+    document.getElementById('txVersion').textContent = tx.version || 'Unknown';
     
+    // Set confirmations with visual indicator
+    const confirmations = tx.confirmations || 0;
+    document.getElementById('txConfirmations').textContent = confirmations;
+    
+    // Update confirmation progress bar (6+ confirmations is considered fully confirmed)
+    const progressEl = document.getElementById('txConfirmationProgress');
+    const statusEl = document.getElementById('txConfirmationStatus');
+    
+    if (confirmations >= 6) {
+        progressEl.style.width = '100%';
+        statusEl.textContent = 'Confirmed';
+        statusEl.className = 'confirmation-status confirmed';
+    } else if (confirmations > 0) {
+        const percentage = Math.min((confirmations / 6) * 100, 100);
+        progressEl.style.width = `${percentage}%`;
+        statusEl.textContent = 'Confirming';
+        statusEl.className = 'confirmation-status pending';
+    } else {
+        progressEl.style.width = '0%';
+        statusEl.textContent = 'Unconfirmed';
+        statusEl.className = 'confirmation-status pending';
+    }
+    
+    // Clear previous inputs/outputs
+    const txInputsEl = document.getElementById('txInputs');
+    const txOutputsEl = document.getElementById('txOutputs');
+    txInputsEl.innerHTML = '';
+    txOutputsEl.innerHTML = '';
+    
+    // Calculate input total
+    let inputTotal = 0;
     if (tx.vin && tx.vin.length > 0) {
         tx.vin.forEach(input => {
-            const inputEl = document.createElement('div');
-            inputEl.className = 'io-item';
-            
-            if (input.coinbase) {
-                // Coinbase transaction (block reward)
-                inputEl.innerHTML = `
-                    <div class="io-address">Coinbase (New Coins)</div>
-                    <div class="io-amount">Block Reward</div>
-                `;
-            } else {
-                // Regular transaction input
-                inputEl.innerHTML = `
-                    <div class="io-address">
-                        <a href="?q=${input.txid}" class="tx-link">${input.txid.substring(0, 10)}...</a>:${input.vout}
-                    </div>
-                `;
+            // Add input amount to total if available
+            if (input.value) {
+                inputTotal += parseFloat(input.value);
             }
             
-            inputsEl.appendChild(inputEl);
+            const inputEl = document.createElement('div');
+            inputEl.className = 'tx-list-item';
+            
+            if (input.coinbase) {
+                // Coinbase transaction (mining reward)
+                inputEl.innerHTML = `
+                    <div class="io-address">Coinbase (New Coins)</div>
+                    <div class="io-amount">${input.value || 'Mining Reward'}</div>
+                `;
+            } else if (input.txid) {
+                // Regular transaction
+                const addrDisplay = input.address ? input.address : 'Unknown Address';
+                inputEl.innerHTML = `
+                    <div class="io-address">${addrDisplay}</div>
+                    <div class="io-amount">${input.value ? input.value + ' BTC' : 'Unknown'}</div>
+                `;
+            }
+            txInputsEl.appendChild(inputEl);
         });
     } else {
-        inputsEl.innerHTML = '<p>No inputs available.</p>';
+        txInputsEl.innerHTML = '<p>No input data available</p>';
     }
     
-    // Display outputs
-    const outputsEl = document.getElementById('txOutputs');
-    outputsEl.innerHTML = '';
-    
+    // Calculate output total
+    let outputTotal = 0;
     if (tx.vout && tx.vout.length > 0) {
         tx.vout.forEach(output => {
+            if (output.value) {
+                outputTotal += parseFloat(output.value);
+            }
+            
             const outputEl = document.createElement('div');
-            outputEl.className = 'io-item';
+            outputEl.className = 'tx-list-item';
             
             // Get address if available
-            let address = 'Unknown';
+            let address = 'Non-standard';
             if (output.scriptPubKey && output.scriptPubKey.addresses && output.scriptPubKey.addresses.length > 0) {
                 address = output.scriptPubKey.addresses[0];
-            } else if (output.scriptPubKey && output.scriptPubKey.address) {
-                address = output.scriptPubKey.address;
             }
             
             outputEl.innerHTML = `
                 <div class="io-address">${address}</div>
-                <div class="io-amount">${output.value} BTC</div>
+                <div class="io-amount">${output.value ? output.value + ' BTC' : 'Unknown'}</div>
             `;
             
-            outputsEl.appendChild(outputEl);
+            txOutputsEl.appendChild(outputEl);
         });
     } else {
-        outputsEl.innerHTML = '<p>No outputs available.</p>';
+        txOutputsEl.innerHTML = '<p>No output data available</p>';
     }
     
     // Show content
